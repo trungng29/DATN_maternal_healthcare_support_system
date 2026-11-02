@@ -20,7 +20,7 @@ Màn hình đầu tiên là đăng nhập demo. Nhập bất kỳ email/số đi
 
 - Năm tab: Tổng quan, Lịch khám, Hàng đợi, Hóa đơn, Cá nhân.
 - Luồng phụ: chi tiết lịch, đổi/hủy lịch demo, chi tiết hóa đơn, thanh toán demo, kết quả, chỉnh sửa hồ sơ, thông báo.
-- Các mục chưa triển khai được gắn nhãn `Sắp ra mắt`.
+- Các mục chưa triển khai được được ẩn khỏi giao diện. Quên mật khẩu và Đăng ký có luồng biểu mẫu mô phỏng.
 
 Toàn bộ dữ liệu chỉ lưu trong bộ nhớ, sẽ đặt lại khi tắt app. Thanh toán không gửi dữ liệu ra ngoài và không tạo giao dịch thật. Hàng đợi là dữ liệu minh họa chỉ đọc.
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_data.dart';
+import 'auth_screens.dart';
 import 'design.dart';
 import 'tab_screens.dart';
 import 'flow_screens.dart';
@@ -75,6 +76,16 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     if (identityError != null || passwordError != null) return;
     await widget.store.login(identity.text, password.text);
+  }
+
+  Future<void> openAuthFlow(bool registration) async {
+    final message = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AuthActionScreen(registration: registration),
+      ),
+    );
+    if (message != null && mounted) showAppMessage(context, message);
   }
 
   @override
@@ -188,30 +199,47 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: submit,
                 loading: widget.store.busy,
               ),
-              const SizedBox(height: 18),
-              const Align(
+              const SizedBox(height: 8),
+              Align(
                 alignment: Alignment.centerRight,
-                child: Text(
-                  'Quên mật khẩu?  Sắp ra mắt',
-                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                child: TextButton(
+                  onPressed: () => openAuthFlow(false),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.blue,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 40),
+                  ),
+                  child: const Text(
+                    'Quên mật khẩu?',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
-              const SizedBox(height: 42),
-              const Center(
-                child: Text(
-                  'Chưa có tài khoản? Đăng ký sắp ra mắt',
-                  style: TextStyle(fontSize: 11, color: AppColors.muted),
-                ),
-              ),
-              const SizedBox(height: 27),
-              const Panel(
-                shadow: false,
-                color: AppColors.surfaceSoft,
-                padding: EdgeInsets.all(13),
-                child: Text(
-                  'Demo frontend: nhập bất kỳ email hoặc số điện thoại và mật khẩu từ 4 ký tự để mô phỏng đăng nhập. Không có xác thực thật.',
-                  style: AppText.small,
-                ),
+              const SizedBox(height: 32),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'Chưa có tài khoản?',
+                    style: TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                  const SizedBox(width: 3),
+                  TextButton(
+                    onPressed: () => openAuthFlow(true),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.blue,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 40),
+                    ),
+                    child: const Text(
+                      'Đăng ký',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

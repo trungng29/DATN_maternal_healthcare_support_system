@@ -190,34 +190,6 @@ class HomeScreen extends StatelessWidget {
           )
         else
           InvoiceTile(unpaid, onTap: () => onInvoice(unpaid)),
-        const SectionHeading('Truy cập nhanh'),
-        Row(
-          children: [
-            Expanded(
-              child: _quickAction(
-                Icons.calendar_month_outlined,
-                'Lịch khám',
-                () => onTab(1),
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: _quickAction(
-                Icons.format_list_numbered_outlined,
-                'Hàng đợi',
-                () => onTab(2),
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: _quickAction(
-                Icons.receipt_long_outlined,
-                'Hóa đơn',
-                () => onTab(3),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -234,21 +206,6 @@ class HomeScreen extends StatelessWidget {
       ),
     ],
   );
-  Widget _quickAction(IconData icon, String text, VoidCallback action) =>
-      InkWell(
-        onTap: action,
-        borderRadius: BorderRadius.circular(15),
-        child: Panel(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-          child: Column(
-            children: [
-              Icon(icon, color: AppColors.blue, size: 22),
-              const SizedBox(height: 6),
-              Text(text, style: AppText.label, textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      );
 }
 
 class AppointmentTile extends StatelessWidget {
@@ -1096,7 +1053,7 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Bổ sung người liên hệ khẩn cấp để hoàn thiện hồ sơ.',
+              'Bạn có thể cập nhật thông tin cá nhân bất cứ lúc nào.',
               style: AppText.body,
             ),
           ],
@@ -1108,25 +1065,7 @@ class ProfileScreen extends StatelessWidget {
         child: Column(
           children: [
             _menuRow(Icons.person_outline, 'Thông tin cá nhân', onEdit),
-            _menuRow(
-              Icons.phone_outlined,
-              'Người liên hệ khẩn cấp',
-              null,
-              coming: true,
-            ),
             _menuRow(Icons.notifications_none, 'Thông báo', onNotifications),
-            _menuRow(
-              Icons.shield_outlined,
-              'Cài đặt và quyền riêng tư',
-              null,
-              coming: true,
-            ),
-            _menuRow(
-              Icons.info_outline,
-              'Điều khoản sử dụng',
-              null,
-              coming: true,
-            ),
             _menuRow(
               Icons.logout,
               'Đăng xuất',
@@ -1144,7 +1083,6 @@ class ProfileScreen extends StatelessWidget {
     IconData icon,
     String label,
     VoidCallback? action, {
-    bool coming = false,
     bool danger = false,
     bool last = false,
   }) => Column(
@@ -1170,21 +1108,11 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (coming)
-                  const Text(
-                    'Sắp ra mắt',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.muted,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                else
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: AppColors.muted,
-                  ),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: AppColors.muted,
+                ),
               ],
             ),
           ),

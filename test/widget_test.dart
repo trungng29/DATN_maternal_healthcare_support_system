@@ -1,10 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maternal_health_care/app_data.dart';
+import 'package:maternal_health_care/design.dart';
 import 'package:maternal_health_care/flow_screens.dart';
 import 'package:maternal_health_care/main.dart';
 
 void main() {
+  testWidgets('Login links are blue, bold, and open their forms', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaternalHealthCareApp());
+    expect(find.text('Sắp ra mắt'), findsNothing);
+    expect(find.textContaining('Demo frontend'), findsNothing);
+    final loginScroll = find.descendant(
+      of: find.byType(LoginScreen),
+      matching: find.byType(Scrollable),
+    );
+
+    for (final label in ['Quên mật khẩu?', 'Đăng ký']) {
+      await tester.scrollUntilVisible(
+        find.text(label),
+        120,
+        scrollable: loginScroll.first,
+      );
+      final text = tester.widget<Text>(find.text(label));
+      expect(text.style?.fontWeight, FontWeight.w800);
+      final button = tester.widget<TextButton>(
+        find.ancestor(of: find.text(label), matching: find.byType(TextButton)),
+      );
+      expect(button.style?.foregroundColor?.resolve({}), AppColors.blue);
+    }
+
+    await tester.scrollUntilVisible(
+      find.text('Quên mật khẩu?'),
+      120,
+      scrollable: loginScroll.first,
+    );
+    await tester.tap(find.text('Quên mật khẩu?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đặt lại mật khẩu'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Đăng ký'),
+      120,
+      scrollable: loginScroll.first,
+    );
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tạo tài khoản'), findsWidgets);
+  });
+
   testWidgets('Demo login validates fields and opens the patient dashboard', (
     tester,
   ) async {

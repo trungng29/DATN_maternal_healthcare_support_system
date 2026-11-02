@@ -11,7 +11,7 @@ Nguồn: `D:\DATN_mobile_app\design_reference` (giải nén từ `Mobile-prototy
 | Bệnh nhân có thể bấm chip để tự đổi trạng thái hàng đợi. | Trạng thái hàng đợi chỉ đọc; bệnh nhân chỉ làm mới và xem hướng dẫn. Hiện bộ dữ liệu mẫu chỉ có một lượt khám trong hàng đợi. |
 | Trang chi tiết, thanh toán và chỉnh sửa hồ sơ vẫn hiển thị bottom navigation. | Chỉ giữ navigation ở năm tab chính. |
 | Mã thẻ ngân hàng bị che một phần dù không có luồng lưu thẻ. | Chỉ mô tả phương thức thanh toán mô phỏng, không hiện dữ liệu thẻ. |
-| Nhiều nút trong HTML chỉ hiện toast nhưng không có hành động thật. | Tạo luồng tương tác tương ứng hoặc đánh dấu rõ `Sắp ra mắt`. |
+| Nhiều nút trong HTML chỉ hiện toast nhưng không có hành động thật. | Tạo luồng mô phỏng có phản hồi cho đăng ký/đặt lại mật khẩu; ẩn các mục chưa có chức năng. |
 | Kiểm thử ở rộng 320px phát hiện logo đăng nhập và dòng cập nhật hàng đợi tràn ngang. | Cho khối chữ logo co giãn và cho dòng hàng đợi tự xuống hàng. |
 | Bài test mặc định của Flutter vẫn gọi `MyApp` sau khi thay màn hình mẫu. | Thay bằng kiểm thử đăng nhập, thanh toán, hồ sơ và bố cục điện thoại nhỏ. |
 | Chrome headless không tạo được ảnh thiết kế do lỗi GPU của môi trường Windows. | Đối chiếu HTML/CSS và xem ảnh chụp trực tiếp từ Android Emulator. |
@@ -32,3 +32,14 @@ Nguồn: `D:\DATN_mobile_app\design_reference` (giải nén từ `Mobile-prototy
 - Android Emulator `medium_phone` (Android 36): cài APK, mở app, đăng nhập demo, xem trang Tổng quan và Hàng đợi thành công. Không có crash, `E/flutter` hoặc `RenderFlex` trong logcat.
 - Ảnh runtime: `docs/previews/login-android.png`, `home-android.png`, `queue-android.png`.
 - Chưa chạy iOS Simulator vì môi trường hiện tại là Windows; cần Mac và Xcode để xác nhận bản iOS.
+
+## Thay đổi theo phản hồi
+
+- Đã bỏ toàn bộ mục `Truy cập nhanh` khỏi màn hình Tổng quan theo ảnh người dùng đánh dấu. Điều hướng đến Lịch khám, Hàng đợi và Hóa đơn vẫn có ở thanh tab dưới.
+- Kiểm tra sau thay đổi: `flutter analyze` không có lỗi; `flutter build apk --debug` thành công. Gradle có cảnh báo Android SDK XML phiên bản 4 trong khi một công cụ dòng lệnh chỉ hiểu đến phiên bản 3; cảnh báo chưa ảnh hưởng tới bản build.
+- Hot reload khi attach vào app đang chạy báo nạp 0 thư viện, nên đã cài lại APK mới trên máy ảo. Đăng nhập demo và xác nhận bằng ảnh `docs/previews/home-no-quick-access-android.png` rằng màn hình Tổng quan kết thúc sau thẻ hóa đơn.
+- Theo phản hồi tiếp theo, đã bỏ ghi chú demo và các chữ báo chưa có tính năng trên màn hình đăng nhập; `Quên mật khẩu?` và `Đăng ký` được hiển thị xanh, đậm và mở biểu mẫu mô phỏng. Các hàng menu chưa có tính năng trong trang Cá nhân được ẩn.
+- Trong lúc kiểm tra, `flutter analyze` báo một nhắc nhở về dấu ngoặc của câu lệnh `if`; đã sửa và kiểm tra lại không còn lỗi. Bài kiểm thử mới ban đầu chọn sai danh sách cuộn trên màn hình đăng nhập; đã chỉ định đúng danh sách và chạy lại thành công.
+- Kiểm tra sau chỉnh sửa: `flutter analyze` không có lỗi, 6/6 bài `flutter test` đạt, `flutter build apk --debug` thành công. Gradle in cảnh báo Java native access từ thư viện của Gradle; cảnh báo không ảnh hưởng bản APK.
+- Đã cài APK mới trên Android Emulator, mở lại màn hình đăng nhập và xác nhận trực quan: không còn chữ `Sắp ra mắt` hoặc ghi chú demo; hai liên kết màu xanh, chữ đậm. Ảnh: `docs/previews/login-links-android.png`.
+- Theo ảnh phản hồi, đã kéo hai liên kết trên trang đăng nhập lên bằng cách giảm khoảng trống sau nút đăng nhập từ 18 xuống 8 và khoảng trống giữa hai liên kết từ 42 xuống 32. Đã đối chiếu ảnh máy ảo tại `docs/previews/login-links-raised-android.png`; `flutter analyze`, 6/6 bài test và build APK debug đều đạt. Không phát sinh lỗi mới.
