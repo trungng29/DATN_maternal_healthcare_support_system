@@ -175,6 +175,7 @@ export class AppointmentGrpcController {
       roomCode: x.roomCode ?? '',
       roomName: x.roomName ?? '',
       reasonForVisit: x.reasonForVisit ?? '',
+      hasPretermResearchConsent: Boolean(x.pretermResearchConsentAt),
     };
   }
 }

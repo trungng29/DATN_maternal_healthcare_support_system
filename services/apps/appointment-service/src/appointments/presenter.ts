@@ -7,6 +7,7 @@ export function presentAppointment(x: any) {
     appointmentCode: x.appointmentCode,
     patientId: x.patientId,
     reasonForVisit: x.reasonForVisit ?? null,
+    pretermResearchConsentAt: x.pretermResearchConsentAt ?? null,
     serviceId: x.serviceId,
     channel: x.channel,
     selectionMode: x.selectionMode,

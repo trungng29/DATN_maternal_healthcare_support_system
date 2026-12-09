@@ -34,6 +34,8 @@ export class EncounterPretermGateway {
       const appointment = result.appointment;
       if (!appointment?.serviceId || appointment.encounterId !== encounterId)
         throw new Error('ENCOUNTER_APPOINTMENT_MISMATCH');
+      if (appointment.hasPretermResearchConsent !== true)
+        return { serviceId: appointment.serviceId as string, enabled: false };
       const catalog = this.grpc.client({
         key: 'catalog',
         target:

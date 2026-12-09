@@ -88,6 +88,7 @@ message AppointmentView {
   string room_code = 25;
   string room_name = 26;
   string reason_for_visit = 27;
+  bool has_preterm_research_consent = 28;
 }
 
 message GetAppointmentRequest {

@@ -2341,3 +2341,26 @@
   padding: 14px 16px;
   font-size: 13.5px;
 }
+.pb-research-consent {
+  margin: 16px 0;
+}
+
+.pb-research-consent label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pb-research-consent input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 3px 0 0;
+}
+
+.pb-research-consent p {
+  margin: 6px 0 0 28px;
+  line-height: 1.5;
+}

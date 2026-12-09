@@ -62,6 +62,7 @@ message BookingOfferingSnapshot {
   string base_price_id = 13;
   string rank_surcharge_id = 14;
   google.protobuf.Timestamp effective_at = 15;
+  bool preterm_prediction_enabled = 16;
 }
 
 message ServiceReference {

@@ -89,7 +89,7 @@ export class EncounterPretermService {
     );
     if (!service.enabled)
       throw new ForbiddenException(
-        'Dịch vụ khám này chưa bật hỗ trợ dự đoán sinh non.',
+        'Ca khám cần dịch vụ có bật dự đoán sinh non và sự đồng ý của thai phụ khi đặt lịch.',
       );
     const doctorId = await this.identity.resolve(auth.userId);
     const response: any = await this.model.predict({

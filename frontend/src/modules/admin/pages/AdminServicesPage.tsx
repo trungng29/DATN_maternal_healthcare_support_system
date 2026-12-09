@@ -3404,8 +3404,8 @@ export function AdminServicesPage() {
             </div>
           </div>
 
-          <Form.Item name="pretermPredictionEnabled" valuePropName="checked" extra="Bác sĩ thu thập dữ liệu và đánh giá trong ca khám. Bệnh nhân xem báo cáo thông tin; điểm dự đoán chỉ dành cho bác sĩ.">
-            <Checkbox>Hỗ trợ thu thập thông tin dự đoán sinh non</Checkbox>
+          <Form.Item name="pretermPredictionEnabled" valuePropName="checked" extra="Cổng đặt lịch sẽ hỏi sự đồng ý của thai phụ. Bác sĩ phụ trách mới có thể nhập dữ liệu và đánh giá trong hồ sơ ca khám.">
+            <Checkbox>Sử dụng dữ liệu cho mô hình dự đoán sinh non</Checkbox>
           </Form.Item>
           <Form.Item
             name="summary"
@@ -3555,8 +3555,8 @@ export function AdminServicesPage() {
             </div>
           </div>
 
-          <Form.Item name="pretermPredictionEnabled" valuePropName="checked" extra="Bật phần đánh giá sinh non trong ca khám. Điểm dự đoán được giữ riêng cho bác sĩ.">
-            <Checkbox>Hỗ trợ thu thập thông tin dự đoán sinh non</Checkbox>
+          <Form.Item name="pretermPredictionEnabled" valuePropName="checked" extra="Cổng đặt lịch sẽ hỏi sự đồng ý của thai phụ. Bác sĩ phụ trách mới có thể nhập dữ liệu và đánh giá trong hồ sơ ca khám.">
+            <Checkbox>Sử dụng dữ liệu cho mô hình dự đoán sinh non</Checkbox>
           </Form.Item>
           <Form.Item name="summary" label="Tóm tắt giới thiệu">
             <Input.TextArea rows={2} maxLength={500} showCount />

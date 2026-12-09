@@ -25,6 +25,7 @@ export interface CatalogService {
   thumbnailUrl?: string;
   durationMinutes?: number;
   bookingEnabled?: boolean;
+  pretermPredictionEnabled?: boolean;
   categories?: CatalogCategory[];
   tags?: Array<Record<string, unknown>>;
   prices?: CatalogPrice[];

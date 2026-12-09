@@ -1,7 +1,7 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { Public } from '../auth/public.decorator';
 import { CatalogService } from './catalog.service';
-import { ListServicesQueryDto } from './dto';
+import { EligibilityQueryDto, ListServicesQueryDto } from './dto';
 
 @Public()
 @Controller()
@@ -16,6 +16,27 @@ export class CatalogPublicController {
   @Get('services/:idOrSlug')
   getService(@Param('idOrSlug') idOrSlug: string) {
     return this.service.getPublicService(idOrSlug);
+  }
+
+  @Get('services/:serviceId/estimate')
+  async estimateService(
+    @Param('serviceId', ParseUUIDPipe) serviceId: string,
+    @Query() query: EligibilityQueryDto,
+  ) {
+    const { data } = await this.service.resolveEligibility(serviceId, query);
+    return {
+      data: {
+        basePrice: {
+          amountMinor: data.basePrice.amountMinor,
+          currency: data.basePrice.currency,
+        },
+        doctorRankSurcharge: data.doctorRankSurcharge && {
+          amountMinor: data.doctorRankSurcharge.amountMinor,
+          currency: data.doctorRankSurcharge.currency,
+        },
+        estimatedTotal: data.estimatedTotal,
+      },
+    };
   }
 
   @Get('categories')

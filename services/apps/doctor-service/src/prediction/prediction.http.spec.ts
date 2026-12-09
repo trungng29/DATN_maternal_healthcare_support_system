@@ -74,7 +74,7 @@ describe('doctor prediction HTTP authorization and worker integration', () => {
 
   it.each(['PATIENT', 'NURSE', 'RECEPTIONIST', 'ADMIN', 'CLINIC_MANAGER'])(
     'rejects %s before contacting the model worker', async (role) => {
-      await request(app.getHttpServer()).post(`${path}/predict`).set('Authorization', `Bearer ${accessToken(role)}`).send(body).expect(403);
+      await request(app.getHttpServer()).get(`${path}/model`).set('Authorization', `Bearer ${accessToken(role)}`).expect(403);
       expect(received).toEqual({});
     },
   );
@@ -86,25 +86,15 @@ describe('doctor prediction HTTP authorization and worker integration', () => {
     expect(received).toEqual({ path: '/model', token: 'test-worker-token', body: undefined });
   });
 
-  it('forwards the prediction payload and response', async () => {
-    workerPayload = { data: { score: 0.3, scoreMeaning: 'uncalibrated_model_score' } };
-    const response = await request(app.getHttpServer()).post(`${path}/predict`).set('Authorization', `Bearer ${accessToken('DOCTOR')}`).send(body).expect(200);
-    expect(received.body).toEqual(body);
-    expect(received.token).toBe('test-worker-token');
-    expect(response.body).toEqual(workerPayload);
+  it('does not expose inference outside an encounter', async () => {
+    await request(app.getHttpServer()).post(`${path}/predict`).set('Authorization', `Bearer ${accessToken('DOCTOR')}`).send(body).expect(404);
+    expect(received).toEqual({});
   });
-
-  it.each([{ ...body, patientName: 'not-supported' }, { ...body, modelSha256: 'invalid' }, { ...body, features: [] }])(
-    'validates the public request before forwarding', async (input) => {
-      await request(app.getHttpServer()).post(`${path}/predict`).set('Authorization', `Bearer ${accessToken('DOCTOR')}`).send(input).expect(400);
-      expect(received).toEqual({});
-    },
-  );
 
   it.each([409, 422, 503])('preserves worker status %s', async (status) => {
     workerStatus = status;
     workerPayload = { detail: { message: 'Dữ liệu chưa thể xử lý.' } };
-    const response = await request(app.getHttpServer()).post(`${path}/predict`).set('Authorization', `Bearer ${accessToken('DOCTOR')}`).send(body).expect(status);
+    const response = await request(app.getHttpServer()).get(`${path}/model`).set('Authorization', `Bearer ${accessToken('DOCTOR')}`).expect(status);
     expect(response.body.error.message).toBe('Dữ liệu chưa thể xử lý.');
   });
 
@@ -116,7 +106,7 @@ describe('doctor prediction HTTP authorization and worker integration', () => {
   });
 
   const liveTest = process.env.PREDICTION_TEST_WORKER_URL ? it : it.skip;
-  liveTest('runs the real Python checkpoint through the authenticated doctor endpoint', async () => {
+  liveTest('reads real checkpoint metadata through the authenticated doctor endpoint', async () => {
     const config = app.get(ConfigService);
     const previousUrl = config.get<string>('PREDICTION_WORKER_URL');
     const previousToken = config.get<string>('PREDICTION_INTERNAL_TOKEN');
@@ -128,22 +118,7 @@ describe('doctor prediction HTTP authorization and worker integration', () => {
       const model = metadata.body.data;
       expect(model.ready).toBe(true);
       expect(model.features).toHaveLength(32);
-      // A synthetic case exercises missingness, not a clinical patient assessment.
-      const features = Object.fromEntries(model.features.map((field: { key: string }) => [field.key, null]));
-      features.mager = 30;
-      const input = { modelSha256: model.modelSha256, features };
-      const response = await request(app.getHttpServer()).post(`${path}/predict`).set('Authorization', auth).send(input).expect(200);
-      const direct = await fetch(`${process.env.PREDICTION_TEST_WORKER_URL}/predict`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prediction-Token': process.env.PREDICTION_TEST_INTERNAL_TOKEN! },
-        body: JSON.stringify(input),
-      });
-      expect(direct.status).toBe(200);
-      const expected = await direct.json();
-      expect(response.body.data.score).toBe(expected.data.score);
-      expect(response.body.data.scoreMeaning).toBe('uncalibrated_model_score');
-      expect(response.body.data.unknownFeatures).toHaveLength(31);
-      expect(response.body.data.threshold).toBe(model.threshold);
-      expect(response.body.data.modelSha256).toBe(model.modelSha256);
+      expect(model.modelSha256).toMatch(/^[a-f0-9]{64}$/);
     } finally {
       config.set('PREDICTION_WORKER_URL', previousUrl);
       config.set('PREDICTION_INTERNAL_TOKEN', previousToken);

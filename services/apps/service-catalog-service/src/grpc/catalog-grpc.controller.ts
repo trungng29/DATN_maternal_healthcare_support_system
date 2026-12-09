@@ -86,6 +86,7 @@ export class CatalogGrpcController {
       serviceVersion: String(data.service.version),
       active: true,
       bookable: data.service.bookingEnabled,
+      pretermPredictionEnabled: data.service.pretermPredictionEnabled === true,
       requiredSpecialtyId: data.service.specialtyId ?? '',
       durationMinutes: data.service.durationMinutes ?? 0,
       consultationRankCode:

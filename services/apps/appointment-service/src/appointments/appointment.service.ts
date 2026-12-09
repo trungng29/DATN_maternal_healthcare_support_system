@@ -783,6 +783,12 @@ export class AppointmentDomainService {
         'SERVICE_SPECIALTY_NOT_CONFIGURED',
         'Catalog service specialty is not configured',
       );
+    if (dto.pretermResearchConsent === true) {
+      if (auth.role !== 'PATIENT' || dto.channel !== BookingChannel.ONLINE)
+        this.fail(403, 'PATIENT_CONSENT_REQUIRED', 'Chỉ thai phụ có thể đồng ý khi đặt lịch trực tuyến.');
+      if (offering.pretermPredictionEnabled !== true)
+        this.fail(422, 'PRETERM_RESEARCH_NOT_ENABLED', 'Dịch vụ hiện không sử dụng dữ liệu cho dự đoán sinh non.');
+    }
     const doctor = (
       await this.deps.doctorEligibility(
         hold.doctorId,
@@ -817,6 +823,7 @@ export class AppointmentDomainService {
             appointmentCode: this.code(),
             patientId: hold.patientId,
             reasonForVisit: dto.reasonForVisit?.trim() || null,
+            pretermResearchConsentAt: dto.pretermResearchConsent === true ? new Date() : null,
             serviceId: hold.serviceId,
             channel: dto.channel,
             selectionMode: hold.selectionMode,
@@ -1112,6 +1119,9 @@ export class AppointmentDomainService {
         },
         data: {
           serviceId: hold.serviceId,
+          ...(current.serviceId !== hold.serviceId || offering.pretermPredictionEnabled !== true
+            ? { pretermResearchConsentAt: null }
+            : {}),
           selectionMode: hold.selectionMode,
           assignedDoctorId: hold.doctorId,
           assignedRankCode: hold.rankCode,

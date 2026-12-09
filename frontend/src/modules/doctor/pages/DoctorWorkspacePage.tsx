@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -10,7 +9,6 @@ import {
   FileTextOutlined,
   IdcardOutlined,
   LogoutOutlined,
-  MedicineBoxOutlined,
   ReloadOutlined,
   SearchOutlined,
   SoundOutlined,
@@ -59,7 +57,6 @@ import { DoctorDeskTable, type DoctorDeskRow } from '../components/DoctorDeskTab
 import { DoctorConsultationDetail, type PatientDemographic } from '../components/DoctorConsultationDetail';
 import { DoctorProfileSchedule } from '../components/DoctorProfileSchedule';
 import { DoctorWorkspace } from '../components/DoctorWorkspace';
-import { DoctorPretermPrediction } from '../components/DoctorPretermPrediction';
 import { useDoctorRealtime } from '../hooks/useDoctorRealtime';
 
 import '../../../styles/doctor-desk.css';
@@ -85,12 +82,12 @@ function DoctorDesk() {
   // Xác định view từ pathname hoặc mặc định là desk
   const initialSection = pathname.split('/').filter(Boolean).at(-1) || 'desk';
   const [viewMode, setViewMode] = useState<string>(
-    ['schedule', 'profile', 'consultations', 'prediction'].includes(initialSection) ? initialSection : 'desk'
+    ['schedule', 'profile', 'consultations'].includes(initialSection) ? initialSection : 'desk'
   );
 
   useEffect(() => {
     const section = pathname.split('/').filter(Boolean).at(-1) || 'desk';
-    setViewMode(['schedule', 'profile', 'consultations', 'prediction'].includes(section) ? section : 'desk');
+    setViewMode(['schedule', 'profile', 'consultations'].includes(section) ? section : 'desk');
   }, [pathname]);
 
   // States dữ liệu
@@ -463,16 +460,6 @@ function DoctorDesk() {
               >
                 Gọi số tiếp theo
               </Button>
-              <Button
-                icon={<MedicineBoxOutlined />}
-                className="doctor-btn-prediction"
-                onClick={() => {
-                  setViewMode('prediction');
-                  navigate('/workspace/doctor/prediction');
-                }}
-              >
-                Dự đoán sinh non
-              </Button>
             </div>
 
             <div className="doctor-header-account">
@@ -495,19 +482,6 @@ function DoctorDesk() {
 
         <main className="portal-container doctor-desk-wrapper">
           {/* ─── CONDITIONAL VIEW CONTENT ─── */}
-          {viewMode === 'prediction' && <>
-            <Button
-              className="preterm-back-button"
-              icon={<ArrowLeftOutlined />}
-              onClick={() => {
-              setViewMode('desk');
-              navigate('/workspace/doctor/overview');
-              }}
-            >
-              Về bàn khám
-            </Button>
-            <DoctorPretermPrediction request={request} />
-          </>}
           {viewMode === 'desk' && (
             <section className="doctor-queue-panel" aria-label="Hàng đợi khám">
               <DoctorDeskStatsStrip

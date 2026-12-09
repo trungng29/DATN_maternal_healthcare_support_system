@@ -344,14 +344,14 @@ node services/scripts/profile-image-smoke.cjs
 
 ## 12. Dự đoán sinh non trong cổng bác sĩ
 
-MAII-v1 chạy bằng Python/PyTorch CPU trong `prediction-service`. Bác sĩ gọi qua Doctor Service với JWT hiện có. Trong cổng bác sĩ, mở **Dự đoán sinh non** trên thanh công cụ hoặc tab cùng tên trong ca khám; đường dẫn trực tiếp là `/workspace/doctor/prediction`.
+MAII-v1 chạy bằng Python/PyTorch CPU trong `prediction-service`. Quản trị viên bật **Sử dụng dữ liệu cho mô hình dự đoán sinh non** trên dịch vụ. Khi đặt lịch, thai phụ có thể đồng ý hoặc tiếp tục đặt khám mà bỏ trống lựa chọn. Tab **Dự đoán sinh non** xuất hiện trong hồ sơ khi dịch vụ được bật và lịch hẹn có ghi nhận sự đồng ý. Bác sĩ được phân công thực hiện đánh giá trong ca khám đang diễn ra.
 
-Đặt `PREDICTION_INTERNAL_TOKEN` trong `.env` thành một chuỗi ngẫu nhiên dài, dùng chung cho Doctor Service và worker. Không đưa token này vào biến `VITE_*` hoặc mã trình duyệt. `PREDICTION_WORKER_URL` mặc định khi chạy local là `http://127.0.0.1:5019`; Compose tự đổi thành địa chỉ nội bộ `http://prediction-service:5019` và không mở cổng worker ra host.
+Đặt `PREDICTION_INTERNAL_TOKEN` trong `.env` thành một chuỗi ngẫu nhiên dài, dùng chung cho Doctor Service, Medical Record Service và worker. Không đưa token vào biến `VITE_*` hoặc mã trình duyệt. `PREDICTION_WORKER_URL` mặc định khi chạy local là `http://127.0.0.1:5019`. Compose sử dụng địa chỉ nội bộ `http://prediction-service:5019`.
 
 Với stack Docker đã cấu hình ở phần 2:
 
 ```powershell
-docker compose up -d --build prediction-service doctor-service frontend
+docker compose up -d --build prediction-service doctor-service medical-record-service appointment-service appointment-migrate service-catalog-service frontend
 ```
 
 Chạy worker trực tiếp trên máy cần Python 3.14. Từ project root:
@@ -369,7 +369,7 @@ Terminal chạy Doctor Service cũng cần `PREDICTION_INTERNAL_TOKEN` cùng gi�
 API qua gateway:
 
 - `GET /api/doctors/me/preterm-prediction/model`: danh sách 32 biến, phiên bản checkpoint và ngưỡng.
-- `POST /api/doctors/me/preterm-prediction/predict`: body gồm `modelSha256` từ API trên và `features` chứa đủ 32 khóa. Dùng `null` cho thông tin chưa biết; chuỗi, boolean, NaN, thiếu/thừa khóa và toàn bộ null bị từ chối.
+- `POST /api/medical-records/encounters/:id/preterm-assessment` nhận `expectedVersion` của ca khám, `modelSha256` từ API trên và `features` chứa đủ 32 khóa. Dùng `null` cho thông tin chưa biết. Kết quả được lưu cùng hồ sơ ca khám.
 - Tám chỉ báo đã xác nhận từ bài báo có lựa chọn Có/Không, API nhận 1/0 tương ứng; các chỉ báo này không nhận giá trị ngoài 0/1/null. `rf_cesarn` là số lần sinh mổ trước và vẫn là ô nhập số.
 - Mỗi trường có câu hỏi gợi ý cho bác sĩ và mục **Cách nhập**; ô số có đơn vị, giới hạn và nút − / +. Các phân nhóm NVSS đã xác minh dùng danh sách tên để chọn. Ba trường `mar_p`, `mbrace`, `x_precare5` được gắn nhãn **Cần mã từ hồ sơ** vì chưa có converter xác minh mã sau chuẩn hóa; thiếu mã thì chọn Chưa biết.
 - Cả hai endpoint chỉ dành cho role `DOCTOR`. Điểm trả về là thang 0–1 chưa hiệu chỉnh, **không phải tỷ lệ phần trăm nguy cơ**. Các biến nhận mã số đã xử lý theo NAT2024; xem [contract và giới hạn](prediction-model/README.md).

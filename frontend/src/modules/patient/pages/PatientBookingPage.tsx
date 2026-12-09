@@ -192,6 +192,8 @@ export function PatientBookingPage() {
   const [serviceSearch, setServiceSearch] = useState('');
   const [selectedServiceId, setSelectedServiceId] =
     useState<string>(queryServiceId);
+  const [pretermResearchConsent, setPretermResearchConsent] = useState(false);
+  useEffect(() => setPretermResearchConsent(false), [selectedServiceId]);
   const [servicePage, setServicePage] = useState<number>(1);
   const SERVICES_PER_PAGE = 6;
   const [isSpecialtyDropdownOpen, setIsSpecialtyDropdownOpen] = useState(false);
@@ -877,7 +879,12 @@ export function PatientBookingPage() {
       }
 
       // Bước B: Chuyển Hold thành Lịch hẹn chính thức (BookingChannel: ONLINE)
-      const appointment = await createAppointment(auth.request, hold.id, clinicalNotes);
+      const appointment = await createAppointment(
+        auth.request,
+        hold.id,
+        clinicalNotes,
+        selectedService.pretermPredictionEnabled === true && pretermResearchConsent,
+      );
 
       setCreatedAppointment(appointment);
       setShowSuccessTicketModal(true); // Hiển thị popup modal phiếu hẹn ngay lập tức
@@ -2638,6 +2645,22 @@ export function PatientBookingPage() {
                     để được tiếp đón ưu tiên.
                   </div>
                 </div>
+
+                {selectedService?.pretermPredictionEnabled && (
+                  <div className="pb-research-consent">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={pretermResearchConsent}
+                        disabled={isSubmitting}
+                        onChange={(event) => setPretermResearchConsent(event.target.checked)}
+                        aria-describedby="pb-research-consent-note"
+                      />
+                      <span>Tôi đồng ý sử dụng dữ liệu thu thập trong ca khám để nghiên cứu và hỗ trợ dự đoán sinh non.</span>
+                    </label>
+                    <p id="pb-research-consent-note">Bạn vẫn có thể đặt lịch và khám nếu bỏ trống lựa chọn này.</p>
+                  </div>
+                )}
 
                 {/* Cụm nút xác nhận */}
                 <div className="pb-step3-action-buttons">

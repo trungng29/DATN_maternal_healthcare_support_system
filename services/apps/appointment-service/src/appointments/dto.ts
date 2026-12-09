@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -39,6 +40,7 @@ export class CreateAppointmentDto {
   @IsUUID() holdId!: string;
   @IsEnum(BookingChannel) channel!: BookingChannel;
   @IsOptional() @IsString() @Length(0, 2000) reasonForVisit?: string;
+  @IsOptional() @IsBoolean() pretermResearchConsent?: boolean;
 }
 export class ReasonVersionDto {
   @IsString() @Length(3, 500) reason!: string;

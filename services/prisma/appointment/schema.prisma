@@ -52,6 +52,7 @@ model Appointment {
   appointmentCode          String                         @unique @map("appointment_code") @db.VarChar(24)
   patientId                String                         @map("patient_id") @db.Uuid
   reasonForVisit           String?                        @map("reason_for_visit") @db.VarChar(2000)
+  pretermResearchConsentAt DateTime?                      @map("preterm_research_consent_at") @db.Timestamptz(6)
   serviceId                String                         @map("service_id") @db.Uuid
   channel                  BookingChannel
   selectionMode            SelectionMode                  @map("selection_mode")

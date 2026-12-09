@@ -204,7 +204,7 @@ describe('AdminServicesPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Tên dịch vụ y tế/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Mã dịch vụ y tế/i)).toBeInTheDocument();
-    const preterm = screen.getByRole('checkbox', { name: 'Hỗ trợ thu thập thông tin dự đoán sinh non' });
+    const preterm = screen.getByRole('checkbox', { name: 'Sử dụng dữ liệu cho mô hình dự đoán sinh non' });
     expect(preterm).not.toBeChecked();
     await userEvent.click(preterm);
     expect(preterm).toBeChecked();
