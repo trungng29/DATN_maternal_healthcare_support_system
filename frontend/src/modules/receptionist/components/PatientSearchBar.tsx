@@ -63,22 +63,6 @@ export function PatientSearchBar({
           style={{ color: '#0B5CAD', marginRight: 4, fontSize: 16 }}
         />
       }
-      suffix={
-        <span
-          style={{
-            fontSize: 11,
-            color: '#6b7280',
-            background: '#f3f4f6',
-            padding: '2px 6px',
-            borderRadius: 4,
-            fontWeight: 500,
-            userSelect: 'none',
-            marginRight: 6,
-          }}
-        >
-          / hoặc Ctrl+K
-        </span>
-      }
       value={value}
       onChange={(e) => {
         setValue(e.target.value);
@@ -87,7 +71,8 @@ export function PatientSearchBar({
         }
       }}
       onSearch={handleSearch}
-      placeholder="Tìm theo tên bệnh nhân, SĐT, CCCD, mã lịch hẹn... (Nhấn Enter hoặc nút Tìm)"
+      aria-label="Tìm kiếm bệnh nhân"
+      placeholder="Tên, SĐT, CCCD hoặc mã hẹn"
       style={{
         boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
       }}

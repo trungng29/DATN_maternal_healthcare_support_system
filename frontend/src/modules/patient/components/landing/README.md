@@ -6,22 +6,21 @@ Keep this source unchanged so animation changes can be reviewed against the desi
 
 `document.ts` injects live public catalog data and existing application routes.
 The document runs in a same-origin `srcDoc` iframe to preserve the original
-viewport, CSS, GSAP/ScrollTrigger/SplitText/DrawSVG and Lenis lifecycle. Leaving
-the homepage destroys that animation context. React portals mount account
-controls, the existing notification bell and `PatientSummary` inside the frame;
-they retain the application's auth context. Auth state changes do not rebuild
-the frame. The existing chatbot stays in the parent document.
+viewport, CSS and animation lifecycle. The banner and static sections render
+before public data arrives. Specialties and doctors update independently inside
+the same iframe, so data refreshes keep video playback and scroll position.
+The shared header and chatbot stay in the parent. The shared footer mounts
+into the iframe as soon as its markup is ready.
 
 The adapter changes data, counts and destinations, not animation timings or
-easing. `landing.css` adds integration styles. Existing CDN versions and Google
-Fonts are retained; when animation libraries cannot load, static doctor cards
+easing. `landing.css` adds integration styles. GSAP and its plugins load from
+local build assets after the first paint. The Google Fonts stylesheet loads
+without blocking the page. If the animation runtime fails, static doctor cards
 and readable specialty links remain available.
 
-Public reads: `/api/doctors/specialties` (fallback `/specialties`),
-`/api/catalog/services?limit=100`, `/api/doctors`. Private patient reads retain
-`/api/patients/me`, `/api/medical-records/pregnancy-episodes?patientId=...` and
-`/api/appointment/appointments?limit=50`. Requests have a 12-second deadline and
-are aborted on unmount. No new backend contracts or patient writes are added.
+Public reads are `/api/doctors/specialties` (fallback `/specialties`) and
+`/api/doctors`. Each request has a 12-second deadline, is aborted on unmount,
+and can be retried in its own section.
 
 The pregnancy explorer remains a manual illustration; actual gestational age
 comes from the signed-in patient's active episode. Testimonials, introductory

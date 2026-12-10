@@ -1,19 +1,15 @@
 import {
-  CameraOutlined,
-  DownOutlined,
-  LogoutOutlined,
+  LeftOutlined,
   ReloadOutlined,
+  RightOutlined,
   UserAddOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
   App as AntApp,
-  Avatar,
   Button,
   ConfigProvider,
   DatePicker,
-  Dropdown,
-  Modal,
   Select,
   Skeleton,
 } from 'antd';
@@ -24,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { navigate } from '../../../app/navigation';
 import { ApiError } from '../../../services/api';
+import { listMyAvailability } from '../../../services/doctor';
 import {
   openReceptionCase,
   listReceptionInvoices,
@@ -61,14 +58,16 @@ import { AppointmentTable } from '../components/AppointmentTable';
 import { PatientSearchBar } from '../components/PatientSearchBar';
 import { SearchResults } from '../components/SearchResults';
 import { StatsStrip } from '../components/StatsStrip';
+import { RoomDoctorSchedule, type RoomDoctorShift } from '../components/RoomDoctorSchedule';
 import { WalkInModal } from '../components/WalkInModal';
 import { UserChip } from '../../../shared/components/navigation/UserChip';
-import { DoctorPhotoUpload } from '../../admin/components/DoctorPhotoUpload';
-import { dataUrlToImage, loadReceptionistAvatar, uploadProfileImage } from '../../../services/profileImages';
+import { PortalBrand } from '../../../shared/components/portal/PortalBrand';
+import { loadReceptionistAvatar } from '../../../services/profileImages';
 import { ReceptionWorkBell } from '../components/ReceptionWorkBell';
 import type { Item as ReceptionWorkItem } from '../components/ReceptionCaseWork';
 import { useReceptionRealtime } from '../hooks/useReceptionRealtime';
-import { sortByStart, sourceMeta, statusMeta } from '../utils/appointmentMeta';
+import { clinicDate, sortByStart, sourceMeta } from '../utils/appointmentMeta';
+import './receptionist-workspace.css';
 
 dayjs.locale('vi');
 
@@ -100,6 +99,7 @@ function Desk() {
 
   const [catalog, setCatalog] = useState<DeskCatalog | null>(null);
   const [rows, setRows] = useState<DeskAppointment[]>([]);
+  const [loadedDate, setLoadedDate] = useState('');
   const [patients, setPatients] = useState<PatientMap>(() =>
     vnpayReturnContext?.patient
       ? { [vnpayReturnContext.patient.id]: vnpayReturnContext.patient }
@@ -120,13 +120,15 @@ function Desk() {
   );
   const skipSearchRef = useRef(false);
   const [room, setRoom] = useState(
-    () => vnpayReturnContext?.page.room ?? 'P.201',
+    () => vnpayReturnContext?.page.room ?? 'ALL',
   );
   const [date, setDate] = useState(() =>
     vnpayReturnContext?.page.date
       ? dayjs(vnpayReturnContext.page.date)
-      : dayjs(),
+      : dayjs(clinicDate.format(Date.now())),
   );
+  const [now, setNow] = useState(Date.now);
+  const [doctorId, setDoctorId] = useState<string>();
   const [status, setStatus] = useState<AppointmentStatus | undefined>(
     () => vnpayReturnContext?.page.status as AppointmentStatus | undefined,
   );
@@ -136,10 +138,11 @@ function Desk() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [shiftReload, setShiftReload] = useState(0);
+  const [shiftDay, setShiftDay] = useState<{ date: string; shifts: RoomDoctorShift[]; failed: boolean }>();
   const [walkInOpen, setWalkInOpen] = useState(false);
-  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [walkInContext, setWalkInContext] = useState<{ date: string; room?: string }>();
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarBusy, setAvatarBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -153,32 +156,38 @@ function Desk() {
     if (avatarPreview?.startsWith('blob:')) URL.revokeObjectURL(avatarPreview);
   }, [avatarPreview]);
 
-  const saveAvatar = async (value?: string) => {
-    setAvatarBusy(true);
-    try {
-      if (value) {
-        await uploadProfileImage(auth.request, '/api/receptionists/me/avatar', await dataUrlToImage(value));
-      } else {
-        await auth.request('/api/receptionists/me/avatar', { method: 'DELETE' });
-      }
-      const remote = await loadReceptionistAvatar(auth.stream, auth.request);
-      setAvatarPreview(remote);
-      window.dispatchEvent(new Event('profile_avatar_updated'));
-      message.success(value ? 'Đã lưu ảnh đại diện trên server.' : 'Đã xóa ảnh đại diện.');
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể cập nhật ảnh đại diện.');
-    } finally {
-      setAvatarBusy(false);
-    }
-  };
-
   const dateStr = date.format('YYYY-MM-DD');
+  const today = clinicDate.format(now);
+  const allRooms = room === 'ALL';
   const trimmed = query.trim();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (allRooms || !catalog) return;
+    let live = true;
+    setShiftDay(undefined);
+    const from = `${dateStr}T00:00:00+07:00`;
+    const to = `${dayjs(dateStr).add(1, 'day').format('YYYY-MM-DD')}T00:00:00+07:00`;
+    // Doctors can cover different rooms by date. Use the room on the effective shift.
+    Promise.allSettled(catalog.doctors.map(async (doctor) => {
+      const { intervals } = await listMyAvailability(request, doctor.id, from, to);
+      return intervals.map((interval) => ({ ...interval, doctorId: doctor.id, doctorName: doctor.name }));
+    })).then((results) => {
+      if (!live) return;
+      const shifts = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+      shifts.sort((first, second) => Date.parse(first.startAt) - Date.parse(second.startAt));
+      setShiftDay({ date: dateStr, shifts, failed: results.some((result) => result.status === 'rejected') });
+    });
+    return () => { live = false; };
+  }, [allRooms, catalog, dateStr, request, shiftReload]);
 
   // User display info
   const userEmail = auth.user?.email || 'reception.hoangyen@antam.local';
   const userName = userEmail.split('@')[0];
-  const userInitials = userName.slice(0, 2).toUpperCase();
 
   // Khóa lịch sử trình duyệt khi đang ở Bàn tiếp đón Lễ tân:
   // Ngăn chặn nút Back trên trình duyệt hoặc thao tác vuốt quay lại trang Cổng bệnh nhân
@@ -221,6 +230,7 @@ function Desk() {
       .then((r) => {
         if (live) {
           setRows(r.rows);
+          setLoadedDate(dateStr);
           setPatients((cur) => ({ ...cur, ...r.patients }));
         }
       })
@@ -236,7 +246,7 @@ function Desk() {
   }, [request, catalog, dateStr, reload]);
 
   // ─── TÍCH HỢP SSE REALTIME STREAM (ĐỒNG BỘ 2 CHIỀU TỨC THÌ) ───────────────
-  const { isLive } = useReceptionRealtime({
+  useReceptionRealtime({
     selectedDateStr: dateStr,
     streamFn: auth.stream,
     onNewAppointment: async () => {
@@ -453,26 +463,30 @@ function Desk() {
   }, [request, catalog, trimmed, message]);
 
   const obgynRows = useMemo(() => {
+    if (loadedDate !== dateStr) return [];
     const codes = new Set((catalog?.rooms ?? []).map((r) => r.code));
     return rows.filter((a) => codes.has(a.roomCode));
-  }, [rows, catalog]);
+  }, [rows, catalog, dateStr, loadedDate]);
 
   const dayRoomList = useMemo(
     () => obgynRows.filter((a) => room === 'ALL' || a.roomCode === room),
     [obgynRows, room],
   );
 
-  const tableData = useMemo(
-    () =>
-      sortByStart(
-        dayRoomList.filter(
-          (a) =>
-            (!status || a.status === status) &&
-            (!source || a.source === source),
-        ),
-      ),
-    [dayRoomList, status, source],
+  const sourceRows = useMemo(
+    () => source ? dayRoomList.filter((appointment) => appointment.source === source) : dayRoomList,
+    [dayRoomList, source],
   );
+  const doctorRows = useMemo(
+    () => doctorId ? sourceRows.filter((appointment) => appointment.doctorId === doctorId) : sourceRows,
+    [sourceRows, doctorId],
+  );
+  const tableData = useMemo(
+    () => sortByStart(status ? doctorRows.filter((appointment) => appointment.status === status) : doctorRows),
+    [doctorRows, status],
+  );
+  const shiftResult = shiftDay?.date === dateStr ? shiftDay : undefined;
+  const roomShifts = shiftResult?.shifts.filter((shift) => shift.roomCode === room) ?? [];
 
   const waiting = useMemo(() => {
     const w: Record<string, number> = {};
@@ -490,12 +504,14 @@ function Desk() {
       {
         value: 'ALL',
         label: 'Tất cả phòng',
+        detail: '',
       },
       ...list.map((r) => {
         const waitCount = waiting[r.code] ?? 0;
         return {
           value: r.code,
-          label: `${r.code} - ${r.doctorName || r.name}${waitCount > 0 ? ` (${waitCount} ca chờ)` : ''}`,
+          label: r.code,
+          detail: [r.name, waitCount > 0 ? `${waitCount} ca chờ` : ''].filter(Boolean).join(' · '),
         };
       }),
     ];
@@ -507,9 +523,23 @@ function Desk() {
       !catalog.rooms.some((r) => r.code === room) &&
       room !== 'ALL'
     ) {
-      setRoom(catalog.rooms[0].code);
+      setRoom('ALL');
     }
   }, [catalog, room]);
+
+  const changeDate = (nextDate: typeof date) => {
+    setDoctorId(undefined);
+    setDate(nextDate);
+  };
+  const selectDoctor = (nextDoctor?: string) => {
+    setDoctorId(nextDoctor);
+    setStatus(undefined);
+  };
+  const refreshSchedule = () => {
+    setReload((value) => value + 1);
+    setShiftReload((value) => value + 1);
+    setNow(Date.now());
+  };
 
   const allPatients = useMemo(
     () => ({ ...patients, ...(search?.patients ?? {}) }),
@@ -829,184 +859,39 @@ function Desk() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: '#F0F6FD',
-        padding: '20px 16px',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 1400,
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-        }}
-      >
-        {/* TOP COMPACT HEADER BAR */}
-        <header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-            background: '#ffffff',
-            padding: '10px 18px',
-            borderRadius: 12,
-            boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-            flexWrap: 'wrap',
-          }}
-        >
-          {/* Left: Brand Logo + Compact Search Input */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              flex: 1,
-              minWidth: 320,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                flexShrink: 0,
-              }}
-            >
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background:
-                    'linear-gradient(135deg, #0B5CAD 0%, #1677ff 100%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#fff',
-                  fontSize: 18,
-                  fontWeight: 700,
-                }}
-              >
-                ✚
-              </div>
-              <div>
-                <div
-                  style={{
-                    fontWeight: 700,
-                    fontSize: 15,
-                    color: '#111827',
-                    lineHeight: 1.2,
-                  }}
-                >
-                  An Tâm Medical
-                </div>
-                <div style={{ fontSize: 11, color: '#6b7280' }}>
-                  Bàn Tiếp đón Lễ tân
-                </div>
-              </div>
-            </div>
+    <div className="reception-desk">
+      <header className="reception-desk-header">
+        <div className="reception-desk-container reception-desk-header-inner">
+          <PortalBrand />
 
-            {/* Compact Search Bar */}
-            <div style={{ maxWidth: 440, width: '100%' }}>
+          <div className="reception-desk-header-actions">
+            <div className="reception-desk-header-search">
               <PatientSearchBar
                 onSearch={value => { caseSelectionSequence.current++; setWorkCase(null); setQuery(value); }}
                 resetSignal={resetSignal}
                 value={query}
               />
             </div>
-          </div>
-
-          {/* Right: + Tiếp nhận vãng lai & User Info Dropdown */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              flexShrink: 0,
-            }}
-          >
-            <ReceptionWorkBell onOpenCase={item => void openWorkCase(item)} />
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '12px',
-                fontWeight: 700,
-                color: isLive ? '#166534' : '#b45309',
-                background: isLive ? '#f0fdf4' : '#fffbeb',
-                border: `1.5px solid ${isLive ? '#86efac' : '#fde68a'}`,
-                padding: '5px 12px',
-                borderRadius: '20px',
-                userSelect: 'none',
-              }}
-              title={
-                isLive
-                  ? 'Đang kết nối luồng sự kiện trực tiếp với máy chủ'
-                  : 'Đang kết nối lại luồng sự kiện...'
-              }
-            >
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  background: isLive ? '#16a34a' : '#d97706',
-                  boxShadow: isLive
-                    ? '0 0 0 3px rgba(22, 163, 74, 0.25)'
-                    : 'none',
-                }}
-              />
-              <span>{isLive ? 'Trực tuyến' : 'Đang kết nối...'}</span>
-            </span>
-
             <Button
               type="primary"
               icon={<UserAddOutlined />}
-              onClick={() => setWalkInOpen(true)}
-              style={{
-                fontWeight: 600,
-                height: 38,
-                borderRadius: 8,
-                backgroundColor: '#0B5CAD',
-              }}
+              onClick={() => { setWalkInContext(undefined); setWalkInOpen(true); }}
+              className="reception-desk-walk-in"
             >
               + Tiếp nhận vãng lai
             </Button>
-
+            <ReceptionWorkBell onOpenCase={item => void openWorkCase(item)} />
             <UserChip
               displayName={userName}
               avatarUrl={avatarPreview}
               showWorkspaceLink={false}
               onLogout={handleLogout}
             />
-            <Button icon={<CameraOutlined />} onClick={() => setAvatarModalOpen(true)}>
-              Ảnh đại diện
-            </Button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <Modal
-          title="Ảnh đại diện lễ tân"
-          open={avatarModalOpen}
-          onCancel={() => setAvatarModalOpen(false)}
-          footer={null}
-          destroyOnClose
-          confirmLoading={avatarBusy}
-        >
-          <DoctorPhotoUpload
-            value={avatarPreview ?? undefined}
-            onChange={(value) => { void saveAvatar(value); }}
-            doctorName={userName}
-            subjectLabel="lễ tân"
-          />
-        </Modal>
-
+      <main className="reception-desk-container reception-desk-content">
         {error && (
           <Alert
             type="error"
@@ -1065,112 +950,119 @@ function Desk() {
             />
           )
         ) : (
-          <>
-            <div
-              style={{
-                display: 'flex',
-                gap: 12,
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                background: '#ffffff',
-                padding: '12px 16px',
-                borderRadius: 12,
-                boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: '#374151',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  Phòng khám:
-                </span>
+          <section className="reception-schedule" aria-label="Lịch hẹn theo phòng">
+            <div className="reception-schedule-filters" role="group" aria-label="Bộ lọc lịch hẹn">
+              <div className="reception-schedule-field reception-schedule-room">
+                <label htmlFor="reception-schedule-room">Phòng khám</label>
                 <Select
-                  style={{ minWidth: 260 }}
+                  id="reception-schedule-room"
                   value={room}
-                  onChange={setRoom}
+                  onChange={(value) => { setDoctorId(undefined); setRoom(value); }}
+                  showSearch={{ optionFilterProp: ['label', 'detail'] }}
                   options={roomOptions}
+                  optionRender={({ data }) => (
+                    <div className="reception-schedule-room-option">
+                      <strong>{data.label}</strong>
+                      {data.detail && <span>{data.detail}</span>}
+                    </div>
+                  )}
                 />
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: '#374151',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  Ngày:
-                </span>
-                <DatePicker
-                  value={date}
-                  allowClear={false}
-                  format="DD/MM/YYYY"
-                  onChange={(d) => d && setDate(d)}
-                />
+              <div className="reception-schedule-field">
+                <label htmlFor="reception-schedule-date">Ngày khám</label>
+                <div className="reception-schedule-date-control">
+                  <Button aria-label="Ngày trước" icon={<LeftOutlined />} onClick={() => changeDate(date.subtract(1, 'day'))} />
+                  <DatePicker
+                    id="reception-schedule-date"
+                    value={date}
+                    allowClear={false}
+                    format={[
+                      (value) => value.format('YYYY-MM-DD') === today ? `Hôm nay, ${value.format('DD/MM')}` : value.format('DD/MM/YYYY'),
+                      'DD/MM/YYYY',
+                    ]}
+                    onChange={(value) => value && changeDate(value)}
+                  />
+                  <Button aria-label="Ngày sau" icon={<RightOutlined />} onClick={() => changeDate(date.add(1, 'day'))} />
+                </div>
               </div>
 
-              <Select
-                allowClear
-                placeholder="Tất cả trạng thái"
-                style={{ minWidth: 180 }}
-                value={status}
-                onChange={setStatus}
-                options={Object.entries(statusMeta).map(([value, m]) => ({
-                  value,
-                  label: m.label,
-                }))}
-              />
-
-              <Select
-                allowClear
-                placeholder="Tất cả nguồn"
-                style={{ minWidth: 140 }}
-                value={source}
-                onChange={setSource}
-                options={Object.entries(sourceMeta).map(([value, m]) => ({
-                  value,
-                  label: m.label,
-                }))}
-              />
+              <div className="reception-schedule-field">
+                <label htmlFor="reception-schedule-source">Nguồn</label>
+                <Select
+                  id="reception-schedule-source"
+                  allowClear
+                  placeholder="Tất cả"
+                  value={source}
+                  onChange={setSource}
+                  options={Object.entries(sourceMeta).map(([value, m]) => ({ value, label: m.label }))}
+                />
+              </div>
 
               <Button
                 icon={<ReloadOutlined />}
-                onClick={() => setReload((n) => n + 1)}
+                onClick={refreshSchedule}
               >
                 Làm mới
               </Button>
             </div>
-            <StatsStrip data={dayRoomList} />
-            <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
-              {loading && !rows.length ? (
+            {!allRooms && (
+              <RoomDoctorSchedule
+                title={dateStr === today ? `Bác sĩ hôm nay tại ${room}` : `Lịch bác sĩ tại ${room} ngày ${date.format('DD/MM/YYYY')}`}
+                shifts={roomShifts}
+                appointments={loadedDate === dateStr ? sourceRows : null}
+                selectedDoctorId={doctorId}
+                onSelectDoctor={selectDoctor}
+                now={now}
+                loading={!shiftResult}
+                failed={shiftResult?.failed ?? false}
+              />
+            )}
+            <StatsStrip data={doctorRows} status={status} onSelect={setStatus} />
+            <div className="reception-schedule-table">
+              {!error && (loadedDate !== dateStr || loading && !rows.length) ? (
                 <Skeleton active paragraph={{ rows: 6 }} />
               ) : (
                 <AppointmentTable
                   data={tableData}
                   patients={allPatients}
                   loading={loading}
+                  hideRoom={!allRooms}
+                  emptyText={error ? 'Chưa tải được danh sách lịch hẹn.' : (
+                    <div className="reception-schedule-empty">
+                      <span>
+                        {allRooms ? 'Chưa có lịch hẹn' : `${room} chưa có lịch hẹn`} ngày {date.format('DD/MM/YYYY')}
+                        {doctorId || status || source ? ' theo bộ lọc đang chọn.' : '.'}
+                      </span>
+                      {!loading && catalog && !doctorId && !status && !source && dateStr >= today && (
+                        <Button
+                          type="primary"
+                          onClick={() => {
+                            setWalkInContext({ date: dateStr, room: allRooms ? undefined : room });
+                            setWalkInOpen(true);
+                          }}
+                        >
+                          Tạo lịch hẹn
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   onOpen={handleOpenPatientDetail}
                   onOpenPatient={handleOpenPatientDetail}
                   onCheckIn={checkIn}
                 />
               )}
             </div>
-          </>
+          </section>
         )}
-      </div>
+      </main>
 
       <WalkInModal
         open={walkInOpen}
         catalog={catalog}
         request={request}
         initialPatient={search?.found?.[0] || null}
+        initialContext={walkInContext}
         onCancel={() => setWalkInOpen(false)}
         onSubmit={handleCreateWalkIn}
         onPatientUpdated={(updated) => {

@@ -455,7 +455,7 @@
 
 ### 2.6. Bảng `doctor_schedules` (Lịch trực ca Khám bệnh)
 - **Số lượng bản ghi:** 56 (Phủ kín 7 ngày trong tuần cho 8 bác sĩ hoạt động)
-- **Mục đích:** Phân bổ các ca làm việc (Sáng: 07:30 - 11:30, Chiều: 13:30 - 17:00, Tối: 17:30 - 20:30) tại các phòng khám P.201, P.203, P.207.
+- **Lịch seed hiện tại:** Mỗi phòng có một bác sĩ ca sáng (07:00–12:00) và một bác sĩ ca chiều (13:00–18:00), từ thứ Hai đến thứ Bảy. Lượt cuối ca sáng là 11:30–12:00. Lượt cuối ca chiều là 17:30–18:00. P.201 và P.207 đổi bác sĩ ca chiều vào thứ Ba và thứ Bảy. Mẫu dữ liệu bên dưới là bản chụp tại thời điểm lập tài liệu.
 
 | Tên cột | Kiểu dữ liệu | Bắt buộc | Ý nghĩa / Ghi chú |
 |:---|:---|:---:|:---|

@@ -47,7 +47,10 @@ export function PregnancyWeekNavigator({ week, onWeekChange }: { week: number; o
   return (
     <div className="pg-week-journey" role="group" aria-label="Thanh thời gian thai kỳ" style={{ '--week-color': stage.color } as CSSProperties}>
       <div className="pg-week-journey-top">
-        <div className="pg-week-journey-question"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c-1.5-3 1-5 4-3"/><circle cx="24" cy="26" r="16"/><path d="M8.5 24c-3.5-1-4.5 4-1.5 6.5M39.5 24c3.5-1 4.5 4 1.5 6.5"/><circle cx="18" cy="24" r="1.3"/><circle cx="30" cy="24" r="1.3"/><path d="M19 32c3 3 7 3 10 0"/></svg><h2>Mẹ đang ở<br />tuần thai nào?</h2></div>
+        <div className="pg-week-journey-question">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c-1.5-3 1-5 4-3"/><circle cx="24" cy="26" r="16"/><path d="M8.5 24c-3.5-1-4.5 4-1.5 6.5M39.5 24c3.5-1 4.5 4 1.5 6.5"/><circle cx="18" cy="24" r="1.3"/><circle cx="30" cy="24" r="1.3"/><path d="M19 32c3 3 7 3 10 0"/></svg>
+          <h2>Mẹ đang ở tuần thai nào?</h2>
+        </div>
         <div className="pg-week-journey-actions"><button type="button" className="pg-week-play" aria-pressed={playing} onClick={() => { if (!playing && week === 40) onWeekChange(1); setPlaying(!playing); }}>{playing ? 'Tạm dừng' : '▶  Xem hành trình'}</button><span className="pg-week-pill" aria-live="polite">Tuần <b>{week}</b> · Tam cá nguyệt {stageIndex + 1}</span></div>
       </div>
       <div className="pg-week-journey-range"><input type="range" min="1" max="40" value={week} onChange={(event) => chooseWeek(Number(event.target.value))} aria-label="Tuần thai" aria-valuetext={`Tuần ${week}, tam cá nguyệt ${stageIndex + 1}`} /><div className="pg-week-journey-labels"><span>Tuần 1</span>{stages.map((item, index) => <button type="button" key={item.first} className={stageIndex === index ? 'active' : ''} aria-pressed={stageIndex === index} onClick={() => chooseWeek(item.first)}>TCN {index + 1} ({item.first}–{item.last})</button>)}<span>Tuần 40</span></div></div>

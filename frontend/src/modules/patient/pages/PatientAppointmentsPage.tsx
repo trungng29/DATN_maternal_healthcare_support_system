@@ -3,6 +3,7 @@ import { message } from 'antd';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
+import { PortalPagination } from '../../../shared/components/portal/PortalPagination';
 import { AppointmentTicketModal } from '../../../shared/components/portal/AppointmentTicketModal';
 import { PatientReportImageModal } from '../../../shared/components/portal/PatientReportImageModal';
 import {
@@ -14,7 +15,7 @@ import {
 } from '../../../shared/components/portal/ClinicalJourneyTracker';
 import { AppLink } from '../../../app/navigation';
 import {
-  listAppointments,
+  listAllAppointments,
   getAppointment,
   fetchAppointmentsQueueMap,
   fetchAppointmentQueueInfo,
@@ -55,6 +56,9 @@ import { getEncounterReport, generateEncounterReport } from '../../../services/c
 import { getEncounter } from '../../../services/clinical';
 import { ClinicalOrdersResultModal } from '../../../shared/components/portal/ClinicalOrdersResultModal';
 import '../../../styles/patient-appointments.css';
+
+type AppointmentTab = 'upcoming' | 'past' | 'cancelled' | 'all';
+const APPOINTMENTS_PER_PAGE = 5;
 
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
@@ -172,8 +176,10 @@ export function PatientAppointmentsPage() {
 
   const [loading, setLoading] = useState(true);
   const isFirstLoadRef = useRef(true);
-  const [activeTab, setActiveTab] = useState<'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
+  const [activeTab, setActiveTab] = useState<AppointmentTab>('upcoming');
   const [searchQuery, setSearchQuery] = useState('');
+  const [requestedPage, setRequestedPage] = useState(1);
+  const toolbarRef = useRef<HTMLElement>(null);
   const [selectedTicket, setSelectedTicket] = useState<Appointment | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -292,7 +298,7 @@ export function PatientAppointmentsPage() {
     }
 
     Promise.all([
-      listAppointments(auth.request, {}).then((page) => page.items || []).catch(() => []),
+      listAllAppointments(auth.request).catch(() => []),
       listDoctors(auth.request).catch(() => []),
       listSpecialties(auth.request).catch(() => []),
       getMyPatient(auth.request).catch(() => null),
@@ -513,6 +519,35 @@ export function PatientAppointmentsPage() {
       return code.includes(query) || svcName.includes(query) || docName.includes(query);
     });
   }, [activeTab, upcomingList, pastList, cancelledList, appointments, searchQuery, doctorMap]);
+
+  const isPaginatedTab = activeTab === 'past' || activeTab === 'all';
+  const totalPages = isPaginatedTab ? Math.max(1, Math.ceil(displayedAppointments.length / APPOINTMENTS_PER_PAGE)) : 1;
+  const currentPage = Math.min(requestedPage, totalPages);
+  const pageStart = (currentPage - 1) * APPOINTMENTS_PER_PAGE;
+  const visibleAppointments = isPaginatedTab
+    ? displayedAppointments.slice(pageStart, pageStart + APPOINTMENTS_PER_PAGE)
+    : displayedAppointments;
+
+  useEffect(() => {
+    setRequestedPage(page => Math.min(page, totalPages));
+  }, [totalPages]);
+
+  const handleTabChange = (tab: AppointmentTab) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setRequestedPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    if (page < 1 || page > totalPages || page === currentPage) return;
+    setRequestedPage(page);
+    requestAnimationFrame(() => {
+      toolbarRef.current?.scrollIntoView({
+        block: 'start',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+    });
+  };
 
   // Sao chép mã phiếu khám
   const handleCopyCode = (code?: string) => {
@@ -747,20 +782,35 @@ export function PatientAppointmentsPage() {
     </div>
   );
 
+  const renderAppointmentList = () => (
+    <>
+      <div className="pap-cards-list">
+        {visibleAppointments.map(renderAppointmentCard)}
+      </div>
+      <PortalPagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={handlePageChange}
+        label="Phân trang lịch hẹn"
+      />
+    </>
+  );
+
   return (
     <div className="patient-modern-portal-shell">
       <PublicPortalHeader />
 
-      <main className="patient-modern-portal-main pap-page">
+      <main className="patient-modern-portal-main pap-page pap-page--list">
         <div className="portal-container pap-container">
+          <nav className="portal-breadcrumb" aria-label="Breadcrumb">
+            <AppLink href="/">Trang chủ</AppLink>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Lịch hẹn của tôi</span>
+          </nav>
+
           {/* 1. Header & Quick Action */}
           <section className="pap-header-section">
             <div className="pap-header-left">
-              <nav className="pap-breadcrumbs">
-                <AppLink href="/" className="pap-breadcrumb-link">Trang chủ</AppLink>
-                <span>/</span>
-                <span>Lịch hẹn của tôi</span>
-              </nav>
               <h1 className="pap-title">Lịch Hẹn Khám Của Tôi</h1>
               <p className="pap-subtitle">
                 Tra cứu, theo dõi tiến trình và quản lý phiếu hẹn khám y tế trực tuyến tại Bệnh viện Phụ sản Tâm An.
@@ -819,12 +869,12 @@ export function PatientAppointmentsPage() {
           </section>
 
           {/* 3. Toolbar: Phân loại Tabs & Tìm kiếm */}
-          <section className="pap-toolbar-card">
+          <section className="pap-toolbar-card" ref={toolbarRef}>
             <div className="pap-tabs-list">
               <button
                 type="button"
                 className={`pap-tab-btn ${activeTab === 'upcoming' ? 'is-active' : ''}`}
-                onClick={() => setActiveTab('upcoming')}
+                onClick={() => handleTabChange('upcoming')}
               >
                 <Calendar size={15} />
                 <span>Lịch hẹn sắp tới</span>
@@ -834,7 +884,7 @@ export function PatientAppointmentsPage() {
               <button
                 type="button"
                 className={`pap-tab-btn ${activeTab === 'past' ? 'is-active' : ''}`}
-                onClick={() => setActiveTab('past')}
+                onClick={() => handleTabChange('past')}
               >
                 <CheckCircle2 size={15} />
                 <span>Lịch sử khám</span>
@@ -844,7 +894,7 @@ export function PatientAppointmentsPage() {
               <button
                 type="button"
                 className={`pap-tab-btn ${activeTab === 'cancelled' ? 'is-active' : ''}`}
-                onClick={() => setActiveTab('cancelled')}
+                onClick={() => handleTabChange('cancelled')}
               >
                 <XCircle size={15} />
                 <span>Đã hủy</span>
@@ -854,7 +904,7 @@ export function PatientAppointmentsPage() {
               <button
                 type="button"
                 className={`pap-tab-btn ${activeTab === 'all' ? 'is-active' : ''}`}
-                onClick={() => setActiveTab('all')}
+                onClick={() => handleTabChange('all')}
               >
                 <span>Tất cả</span>
                 <span className="pap-tab-badge">{totalCount}</span>
@@ -868,7 +918,10 @@ export function PatientAppointmentsPage() {
                 className="pap-search-input"
                 placeholder="Tìm theo mã lịch hẹn, dịch vụ, bác sĩ..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setRequestedPage(1);
+                }}
               />
             </div>
           </section>
@@ -885,9 +938,7 @@ export function PatientAppointmentsPage() {
           ) : searchQuery.trim() ? (
             /* Khi đang tìm kiếm theo từ khóa */
             displayedAppointments.length > 0 ? (
-              <div className="pap-cards-list">
-                {displayedAppointments.map(renderAppointmentCard)}
-              </div>
+              renderAppointmentList()
             ) : (
               renderEmptyState(
                 `Không tìm thấy lịch hẹn phù hợp với "${searchQuery}"`,
@@ -1047,9 +1098,7 @@ export function PatientAppointmentsPage() {
           ) : (
             /* CÁC TAB KHÁC (past, cancelled, all) */
             displayedAppointments.length > 0 ? (
-              <div className="pap-cards-list">
-                {displayedAppointments.map(renderAppointmentCard)}
-              </div>
+              renderAppointmentList()
             ) : (
               renderEmptyState(
                 activeTab === 'past'

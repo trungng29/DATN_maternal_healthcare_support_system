@@ -64,7 +64,7 @@ export async function listAppointments(request: Requester, filters: AppointmentL
   const raw = await request<unknown>('/api/appointment/appointments?' + query.toString());
   return {items:list<Appointment>(raw), nextPageToken:(raw as AppointmentPage)?.nextPageToken};
 }
-export async function listAllDoctorAppointments(request: Requester, filters: AppointmentListFilters = {}): Promise<Appointment[]> {
+export async function listAllAppointments(request: Requester, filters: AppointmentListFilters = {}): Promise<Appointment[]> {
   const rows: Appointment[] = [];
   let cursor: string | undefined;
   const seen = new Set<string>();
@@ -77,6 +77,7 @@ export async function listAllDoctorAppointments(request: Requester, filters: App
   } while (cursor);
   return rows;
 }
+export { listAllAppointments as listAllDoctorAppointments };
 export async function getDoctorOccupancy(request: Requester, from: string, to: string) {
   const query = new URLSearchParams({ from, to });
   return (await request<{ data: { startAt: string; endAt: string }[] }>('/api/appointment/doctor-occupancy?' + query)).data;

@@ -6,7 +6,7 @@ import '../../../styles/notification-inbox.css';
 
 type Notice = { id: string; title: string; body: string; readAt: string | null; createdAt: string; resourceType?: string | null };
 type Page = { items: Notice[]; page: number; pageSize: number; total: number };
-export function NotificationInbox() {
+export function NotificationInbox({ inPopover = false }: { inPopover?: boolean }) {
   const { request, user } = useAuthSession();
   const [data, setData] = useState<Page | null>(null);
   const [page, setPage] = useState(1);
@@ -49,9 +49,30 @@ export function NotificationInbox() {
     if (item.resourceType === 'queue' && user?.role === 'DOCTOR') navigate('/workspace/doctor/appointments');
   };
   return <section className="notification-inbox" aria-label="Thông báo">
-    <header><div><h2>Thông báo</h2><p>Các cập nhật mới từ phòng khám.</p></div><div className="notification-inbox-actions"><button type="button" disabled={busy || loading || !unread} onClick={() => void read()}>Đánh dấu tất cả đã đọc</button><Popconfirm title="Xóa tất cả thông báo?" description="Thao tác áp dụng cho mọi trang trong hộp thư của bạn." okText="Xóa tất cả" cancelText="Hủy" onConfirm={() => void deleteAll()}><button type="button" disabled={busy || loading || !data?.total}>Xóa tất cả</button></Popconfirm></div></header>
+    <header>
+      {!inPopover && <div><h2>Thông báo</h2><p>Các cập nhật mới từ phòng khám.</p></div>}
+      <div className="notification-inbox-actions">
+        <button type="button" disabled={busy || loading || !unread} onClick={() => void read()}>Đánh dấu tất cả đã đọc</button>
+        <Popconfirm title="Xóa tất cả thông báo?" description="Thao tác áp dụng cho mọi trang trong hộp thư của bạn." okText="Xóa tất cả" cancelText="Hủy" onConfirm={() => void deleteAll()}>
+          <button type="button" className="notification-inbox-delete" disabled={busy || loading || !data?.total}>Xóa tất cả</button>
+        </Popconfirm>
+      </div>
+    </header>
     {error && <div role="alert">{error} <button type="button" onClick={() => void load()}>Thử lại</button></div>}
-    {loading ? <p role="status">Đang tải thông báo...</p> : data?.items.length ? <div>{data.items.map(item => <article key={item.id} className={item.readAt ? '' : 'is-unread'}><div><strong>{item.title}{!item.readAt && <span> Mới</span>}</strong><p>{item.body}</p><small>{new Date(item.createdAt).toLocaleString('vi-VN')}</small></div><button type="button" disabled={busy} onClick={() => void open(item)}>{item.resourceType === 'appointment' ? 'Xem lịch hẹn' : item.resourceType === 'consultation' ? 'Xem tư vấn' : item.resourceType === 'queue' ? 'Xem lịch hẹn' : item.readAt ? 'Đã đọc' : 'Đánh dấu đã đọc'}</button></article>)}</div> : !error && <p>Chưa có thông báo. Các cập nhật sẽ xuất hiện tại đây.</p>}
+    {loading ? <p className="notification-inbox-state" role="status">Đang tải thông báo...</p> : data?.items.length ? (
+      <div className="notification-inbox-list">
+        {data.items.map(item => (
+          <article key={item.id} className={item.readAt ? '' : 'is-unread'}>
+            <div>
+              <strong>{item.title}{!item.readAt && <span> Mới</span>}</strong>
+              <p>{item.body}</p>
+              <small>{new Date(item.createdAt).toLocaleString('vi-VN')}</small>
+            </div>
+            <button type="button" disabled={busy} onClick={() => void open(item)}>{item.resourceType === 'appointment' ? 'Xem lịch hẹn' : item.resourceType === 'consultation' ? 'Xem tư vấn' : item.resourceType === 'queue' ? 'Xem lịch hẹn' : item.readAt ? 'Đã đọc' : 'Đánh dấu đã đọc'}</button>
+          </article>
+        ))}
+      </div>
+    ) : !error && <p className="notification-inbox-state">Chưa có thông báo. Các cập nhật sẽ xuất hiện tại đây.</p>}
     {data && data.total > data.pageSize && <nav aria-label="Trang thông báo"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang {page}</span><button type="button" disabled={page * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
   </section>;
 }

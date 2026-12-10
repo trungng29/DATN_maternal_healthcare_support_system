@@ -310,6 +310,9 @@ body > nav > .bk {
   height: 100%;
   object-fit: cover;
 }
+#row[hidden] {
+  display: none !important;
+}
 .landing-doctor-fallback:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -352,6 +355,9 @@ html[data-animation-fallback] .ag-p {
 html[data-animation-fallback] .ag-t,
 html[data-animation-fallback] .ag-b {
   opacity: 1;
+}
+html[data-animation-fallback] [data-r] {
+  visibility: visible;
 }
 .ta-footer .ta-footer__grid { grid-template-columns: 1.05fr 1fr 1.1fr; gap: clamp(2rem, 4vw, 4rem); }
 .landing-footer-brand { display: flex; align-items: center; gap: 12px; color: inherit; }

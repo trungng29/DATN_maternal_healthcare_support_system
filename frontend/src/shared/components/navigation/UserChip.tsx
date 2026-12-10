@@ -399,8 +399,6 @@ export function UserChip({
                   <span>Lịch khám đã đặt</span>
                   </AppLink>
                 </li>
-              <li className="user-chip-menu-item"><AppLink href="/ho-so-kham" className="user-chip-menu-link" onClick={() => setIsOpen(false)}><svg className="user-chip-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></svg><span>Hồ sơ khám & bệnh án</span></AppLink></li>
-              <li className="user-chip-menu-item"><AppLink href="/lich-uong-thuoc" className="user-chip-menu-link" onClick={() => setIsOpen(false)}><svg className="user-chip-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><span>Lịch uống thuốc</span></AppLink></li>
               </>
             ) : null}
 

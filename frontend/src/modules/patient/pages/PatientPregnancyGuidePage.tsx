@@ -4,7 +4,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import AnimatedContent from '../components/AnimatedContent';
-import PillNav from '../components/PillNav';
 import { AppLink } from '../../../app/navigation';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
@@ -227,167 +226,33 @@ function HeartHandIcon({ className }: { className?: string }) {
   );
 }
 
-// --- DỮ LIỆU CỐT LÕI (A3 - MỐC KHÁM) ---
-interface Milestone {
-  id: string;
-  name: string;
-  rangeLabel: string;
-  startWeek: number;
-  endWeek: number;
-  purpose: string;
-  note: string;
-  hospitalNote?: string;
-  color: string;
-}
-
-const MILESTONES: Milestone[] = [
-  {
-    id: 'm1',
-    name: '1. Khám thai đầu tiên',
-    rangeLabel: 'ngay khi biết có thai (khoảng tuần 5–8)',
-    startWeek: 1,
-    endWeek: 13,
-    purpose:
-      'Xác nhận thai trong buồng tử cung, xác định tuổi thai chính xác, hỏi bệnh sử, đánh giá yếu tố nguy cơ, làm các xét nghiệm nền theo chỉ định (nhóm máu, công thức máu, một số bệnh nhiễm trùng).',
-    note: 'Siêu âm trong 3 tháng đầu cho kết quả xác định tuổi thai chính xác nhất.',
-    color: '#1677FF',
-  },
-  {
-    id: 'm2',
-    name: '2. Sàng lọc bất thường nhiễm sắc thể',
-    rangeLabel: 'khoảng tuần 10–22',
-    startWeek: 10,
-    endWeek: 22,
-    purpose:
-      'Ước tính nguy cơ bất thường nhiễm sắc thể ở thai nhi. Đo độ mờ da gáy + xét nghiệm máu mẹ: khoảng tuần 11–13. Xét nghiệm DNA thai tự do (NIPT): từ khoảng tuần 10 trở đi. Triple/Quad test: khoảng tuần 15–22 (cho mẹ chưa làm sàng lọc quý 1).',
-    note: 'Lưu ý: đây là sàng lọc, chỉ ước tính nguy cơ, không phải chẩn đoán xác định. Làm hay không là lựa chọn của mẹ sau khi được tư vấn. Nếu nguy cơ cao, bác sĩ tư vấn xét nghiệm chẩn đoán.',
-    color: '#0B4F9C',
-  },
-  {
-    id: 'm3',
-    name: '3. Siêu âm hình thái thai nhi',
-    rangeLabel: 'khoảng tuần 18–22',
-    startWeek: 18,
-    endWeek: 22,
-    purpose:
-      'Quan sát chi tiết cấu trúc các cơ quan của thai, vị trí bánh nhau, lượng nước ối.',
-    note: 'Thời điểm vàng để bác sĩ khảo sát hình thái học toàn diện.',
-    hospitalNote:
-      'Dịch vụ siêu âm tại Tâm An: [BV điền: công nghệ siêu âm 4D/5D, máy Voluson Expert, trả kết quả & lưu trữ ảnh trực tuyến].',
-    color: '#10B981',
-  },
-  {
-    id: 'm4',
-    name: '4. Sàng lọc tiểu đường thai kỳ',
-    rangeLabel: 'khoảng tuần 24–28',
-    startWeek: 24,
-    endWeek: 28,
-    purpose:
-      'Nghiệm pháp dung nạp glucose đường uống giúp phát hiện sớm đái tháo đường thai kỳ để can thiệp kịp thời.',
-    note: 'Mẹ làm theo đúng hướng dẫn của bác sĩ/điều dưỡng về việc nhịn ăn trước khi lấy máu làm xét nghiệm.',
-    color: '#0B7A56',
-  },
-  {
-    id: 'm5',
-    name: '5. Tiêm phòng thai kỳ',
-    rangeLabel: 'khoảng tuần 27–36',
-    startWeek: 27,
-    endWeek: 36,
-    purpose:
-      'Vắc-xin uốn ván, bạch hầu, ho gà (Tdap): tiêm khoảng tuần 27–36 ở mỗi thai kỳ giúp bảo vệ trẻ sơ sinh. Vắc-xin cúm bất hoạt: tiêm ở bất kỳ giai đoạn nào trong mùa cúm. Mẹ Rh âm tính: tiêm Anti-D quanh tuần 28.',
-    note: 'Vắc-xin sống giảm độc lực tuyệt đối không dùng trong thai kỳ.',
-    hospitalNote:
-      'Vắc-xin hiện có tại Tâm An: [BV điền: phòng tiêm chủng Tâm An, quy trình bảo quản lạnh chuẩn GSP].',
-    color: '#E67E22',
-  },
-  {
-    id: 'm6',
-    name: '6. Tầm soát liên cầu khuẩn nhóm B (GBS)',
-    rangeLabel: 'khoảng tuần 36–38',
-    startWeek: 36,
-    endWeek: 38,
-    purpose:
-      'Lấy mẫu phết âm đạo và trực tràng. Nếu mẹ mang vi khuẩn này, bác sĩ sẽ có hướng xử trí kháng sinh dự phòng khi chuyển dạ để giảm nguy cơ lây sang bé.',
-    note: 'Thủ thuật lấy mẫu rất nhanh, nhẹ nhàng và an toàn.',
-    color: '#C25E00',
-  },
-  {
-    id: 'm7',
-    name: '7. Khám theo dõi giai đoạn cuối & Kế hoạch sinh',
-    rangeLabel: 'khoảng tuần 36–40',
-    startWeek: 36,
-    endWeek: 40,
-    purpose:
-      'Khám dày hơn theo hẹn, đánh giá ngôi thai và sự phát triển của thai, thống nhất phương pháp sinh (thường hay mổ) và kế hoạch nhập viện.',
-    note: 'Mẹ trao đổi kỹ với bác sĩ về dấu hiệu chuyển dạ và số điện thoại cấp cứu.',
-    color: '#7C3AED',
-  },
-];
-
-const SCHEDULE_VISUALS = [
-  { src: '/images/pregnancy-7055918.jpg', alt: 'Mẹ cầm hình ảnh siêu âm' },
-  { src: '/images/pregnancy-7089337.jpg', alt: 'Bác sĩ chuẩn bị siêu âm cho mẹ bầu' },
-  { src: '/images/pregnancy-7089337.jpg', alt: 'Bác sĩ chuẩn bị siêu âm cho mẹ bầu' },
-  { src: '/images/pregnancy-7089337.jpg', alt: 'Mẹ bầu trong buổi thăm khám' },
-  { src: '/images/pregnancy-7089337.jpg', alt: 'Mẹ bầu trong buổi thăm khám' },
-  { src: '/images/pregnancy-7055910.jpg', alt: 'Mẹ xem ảnh siêu âm bên đồ chuẩn bị cho bé' },
-  { src: '/images/pregnancy-7055910.jpg', alt: 'Mẹ xem ảnh siêu âm bên đồ chuẩn bị cho bé' },
-] as const;
-const SCHEDULE_STOPS = ['Tuần 5–8', 'Tuần 10–22', 'Tuần 18–22', 'Tuần 24–28', 'Tuần 27–36', 'Tuần 36–38', 'Tuần 36–40'];
-
 // --- DỮ LIỆU HỎI ĐÁP (A10) ---
 const FAQ_ITEMS = [
   {
-    q: '1. Khi nào nên đi khám thai lần đầu?',
-    a: 'Ngay khi mẹ biết hoặc nghi ngờ có thai; lý tưởng nhất trong 3 tháng đầu (khoảng tuần thứ 5–8). Mẹ không cần chờ thai lớn mới khám, vì buổi khám đầu tiên giúp xác nhận thai đã làm tổ an toàn trong tử cung và tính tuổi thai chính xác nhất.',
+    q: 'Tra cứu thông tin theo tuần thai như thế nào?',
+    a: 'Ở mục “Mẹ đang ở tuần thai nào?”, kéo thanh thời gian đến tuần thai hiện tại của mẹ. Khung bên dưới sẽ cập nhật theo tam cá nguyệt tương ứng để mẹ xem bé đang phát triển ra sao, cơ thể mẹ có những thay đổi gì và nên chuẩn bị những việc nào. Mẹ cũng có thể chọn một mốc tam cá nguyệt để đọc lại giai đoạn trước hoặc xem trước giai đoạn tiếp theo.',
   },
   {
-    q: '2. Cần khám thai bao nhiêu lần trong suốt thai kỳ?',
-    a: 'WHO khuyến cáo tối thiểu 8 lần tiếp xúc với nhân viên y tế trong thai kỳ (1 lần ở tam cá nguyệt 1, 2 lần ở tam cá nguyệt 2 và 5 lần ở tam cá nguyệt 3). Số lần và thời điểm cụ thể sẽ do bác sĩ điều chỉnh theo sức khỏe và tình trạng thực tế của từng mẹ.',
+    q: 'Chưa biết mình đang ở tuần thai nào thì đọc từ đâu?',
+    a: 'Mẹ có thể bắt đầu từ phần Tam cá nguyệt 1 rồi đọc tiếp hai giai đoạn sau để hình dung hành trình thai kỳ. Khi biết số tuần thai ghi trong sổ khám hoặc được bác sĩ xác nhận, mẹ quay lại thanh thời gian để xem đúng giai đoạn của mình. Việc chọn tuần trên cẩm nang chỉ phục vụ tra cứu và không làm thay đổi hồ sơ của mẹ.',
   },
   {
-    q: '3. Sàng lọc NIPT hay độ mờ da gáy có kết luận chắc chắn 100% không?',
-    a: 'Đây là các xét nghiệm sàng lọc, chỉ ước tính nguy cơ cao hay thấp đối với một số bất thường nhiễm sắc thể phổ biến, không phải kết luận chẩn đoán xác định. Làm hay không là lựa chọn của mẹ sau khi được bác sĩ tư vấn. Nếu kết quả nguy cơ cao, bác sĩ sẽ tư vấn thêm xét nghiệm chẩn đoán chuyên sâu (như chọc ối).',
+    q: 'Xem hướng dẫn ăn uống và vận động ở đâu?',
+    a: 'Trong phần Chăm sóc sức khỏe toàn diện, thẻ Dinh dưỡng & Vi chất trình bày các nhóm thực phẩm, vi chất và cách giữ an toàn khi ăn uống. Thẻ Vận động & Sinh hoạt tập trung vào việc vận động và những thói quen hằng ngày. Cùng phần đó có hai thẻ riêng về các khó chịu thường gặp và sức khỏe tinh thần để mẹ dễ tìm đúng chủ đề đang quan tâm.',
   },
   {
-    q: '4. NIPT có thay thế được siêu âm không?',
-    a: 'Không. NIPT sàng lọc bất thường nhiễm sắc thể từ các đoạn DNA tự do trong máu mẹ, còn siêu âm giúp đánh giá cấu trúc giải phẫu hình thái, sự phát triển các cơ quan, bánh nhau và lượng nước ối của thai. Hai phương pháp bổ sung cho nhau chứ không thay thế cho nhau.',
+    q: 'Cần chuẩn bị gì trước khi đi sinh?',
+    a: 'Trong mục Chuẩn bị sinh và chăm sóc sau sinh, mẹ có thể xem những giấy tờ, đồ dùng cần mang và các điều nên trao đổi với bác sĩ về kế hoạch sinh. Mẹ có thể soạn trước sổ khám thai, kết quả xét nghiệm, giấy tờ tùy thân và bảo hiểm nếu có. Với đồ dùng cho mẹ và bé, hãy hỏi nơi dự sinh để biết họ đã chuẩn bị sẵn gì và mẹ cần mang thêm gì.',
   },
   {
-    q: '5. Siêu âm hình thái làm khi nào và để làm gì?',
-    a: 'Khoảng tuần 18–22. Mục đích là để bác sĩ quan sát chi tiết cấu trúc hình thái các cơ quan của thai (não bộ, tim, cột sống, gương mặt, tay chân...), vị trí bánh nhau và lượng nước ối.',
-  },
-  {
-    q: '6. Thai máy bao nhiêu lần là bình thường?',
-    a: 'Không có con số cử động “chuẩn” cố định cho mọi thai nhi. Điều quan trọng nhất là mẹ theo dõi và nhận biết sự thay đổi so với thường ngày: nếu thấy cử động thai giảm rõ rệt hoặc ngừng cử động, mẹ cần đi khám kiểm tra ngay lập tức.',
-  },
-  {
-    q: '7. Mẹ bầu có nên tập thể dục không?',
-    a: 'Trong một thai kỳ bình thường, hoạt động thể chất nhẹ đến vừa (đi bộ, bơi lội, yoga thai kỳ) thường được khuyến khích vì tốt cho cả mẹ và bé. Mẹ cần hỏi ý kiến bác sĩ trước khi bắt đầu, đặc biệt khi có bệnh nền hoặc tiền sử dọa sảy thai, dọa sinh non.',
-  },
-  {
-    q: '8. Mẹ bầu có uống được cà phê hay trà không?',
-    a: 'Mẹ nên hạn chế tối đa các loại đồ uống chứa caffeine (cà phê, trà đặc, nước tăng lực). Mẹ hãy trao đổi với bác sĩ để biết mức tiêu thụ phù hợp và an toàn với cơ địa của mình.',
-  },
-  {
-    q: '9. Mẹ bầu có cần tiêm phòng không?',
-    a: 'Khuyến cáo tiêm phòng thường gồm vắc-xin Tdap (phòng uốn ván, bạch hầu, ho gà vào khoảng tuần 27–36 ở mỗi thai kỳ) và vắc-xin cúm bất hoạt trong mùa cúm. Vắc-xin sống giảm độc lực chống chỉ định trong thai kỳ. Mẹ trao đổi với bác sĩ Tâm An để được xếp lịch tiêm an toàn.',
-  },
-  {
-    q: '10. Mẹ có cần “ăn cho hai người” không?',
-    a: 'Chất lượng bữa ăn và an toàn thực phẩm quan trọng hơn số lượng ăn thật nhiều. Nhu cầu năng lượng và mức tăng cân phù hợp khác nhau tùy thuộc vào chỉ số khối cơ thể (BMI) trước mang thai và sức khỏe nền, do đó bác sĩ sản khoa sẽ hướng dẫn khẩu phần riêng cho mẹ.',
-  },
-  {
-    q: '11. Khi nào mẹ nên đến bệnh viện để sinh?',
-    a: 'Bác sĩ sẽ dặn dò cụ thể cho mẹ trong các lần khám cuối thai kỳ. Khi mẹ nhận thấy một trong các dấu hiệu: vỡ ối (hoặc rỉ ối), ra máu âm đạo, hoặc các cơn co thắt tử cung xuất hiện đều đặn, mạnh dần và dồn dập, mẹ hãy di chuyển ngay đến bệnh viện hoặc gọi tổng đài 1900 6868.',
+    q: 'Tìm hướng dẫn khi có dấu hiệu bất thường ở đâu?',
+    a: 'Mục Dấu hiệu cần đi khám ngay nằm sau phần chuẩn bị sinh. Nội dung được chia thành hai nhóm để mẹ dễ nhận ra trường hợp nào cần gọi cấp cứu hoặc đến cơ sở cấp cứu, và trường hợp nào cần liên hệ bác sĩ ngay. Số tổng đài nằm bên dưới hai nhóm. Khi đang đọc phần khác của cẩm nang, mẹ cũng có thể tìm mục cảnh báo từ thanh ở cuối màn hình.',
   },
 ];
 
 export const PatientPregnancyGuidePage: React.FC = () => {
   // Trạng thái bộ chọn tuần thai (1 - 40)
   const [selectedWeek, setSelectedWeek] = useState<number>(12);
-  const [activeMilestone, setActiveMilestone] = useState(0);
-  const [visibleTrimester, setVisibleTrimester] = useState(1);
   const [footerVisible, setFooterVisible] = useState(false);
   useEffect(() => {
     const footer = document.querySelector<HTMLElement>('.pregnancy-guide-page .ta-footer');
@@ -396,11 +261,7 @@ export const PatientPregnancyGuidePage: React.FC = () => {
     observer.observe(footer);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    const match = MILESTONES.findIndex((item) => selectedWeek >= item.startWeek && selectedWeek <= item.endWeek);
-    if (match !== -1) setActiveMilestone(match);
-  }, [selectedWeek]);
-  const story = useRef<HTMLDivElement>(null);
+  const guide = useRef<HTMLElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -423,31 +284,6 @@ export const PatientPregnancyGuidePage: React.FC = () => {
     };
   }, []);
   useEffect(() => {
-    const chapters = [1, 2, 3].map((number) => document.getElementById(`chapter-t${number}`));
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const sticky = document.querySelector<HTMLElement>('.pg-sticky-nav');
-      const boundary = Math.max(sticky?.getBoundingClientRect().bottom ?? 0, window.innerHeight * 0.35);
-      let active = 1;
-      chapters.forEach((chapter, index) => {
-        if (chapter && chapter.getBoundingClientRect().top <= boundary) active = index + 1;
-      });
-      setVisibleTrimester(active);
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-  useEffect(() => {
     const root = document.querySelector<HTMLElement>('.pg-guide-content');
     if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     gsap.registerPlugin(ScrollTrigger);
@@ -456,12 +292,11 @@ export const PatientPregnancyGuidePage: React.FC = () => {
       '.pg-week-journey-heading', '.pg-week-journey-subtitle', '.pg-week-journey-columns article',
       '.pg-week-journey-milestones', '.pg-week-journey-note',
       '.pg-story-frame figcaption', '.pg-photo-story .pg-story-images',
-      '.pg-chapter-card', '.pg-chapter-header', '.pg-quad-cell', '.pg-chapter-footer-note',
-      '.pg-section-title-wrap', '.pg-gantt-wrapper', '.pg-gantt-item', '.pg-milestone-card',
-      '.pg-clinical-card', '.pg-tabs-nav', '.pg-tab-title', '.pg-tab-lead', '.pg-topic-box',
+      '.pg-chapter-card', '.pg-chapter-header', '.pg-quad-cell',
+      '.pg-section-title-wrap', '.pg-tabs-nav', '.pg-tab-title', '.pg-tab-lead', '.pg-topic-box',
       '.pg-discomfort-card', '.pg-emergency-box', '.pg-emergency-head', '.pg-emergency-intro',
       '.pg-tier-card', '.pg-emergency-hotline-bar', '.pg-birth-card',
-      '.pg-faq-item', '.pg-cta-banner', '.pg-sources-block'
+      '.pg-faq-item'
     ].join(', ');
     const observed = new WeakSet<Element>();
     const animations: gsap.core.Tween[] = [];
@@ -499,7 +334,7 @@ export const PatientPregnancyGuidePage: React.FC = () => {
   }, []);
   useEffect(() => {
     const header = document.querySelector<HTMLElement>('.public-portal-header');
-    const root = story.current;
+    const root = guide.current;
     if (!header || !root) return;
     const update = () => root.style.setProperty('--pg-header-height', `${header.getBoundingClientRect().height}px`);
     update();
@@ -537,58 +372,24 @@ export const PatientPregnancyGuidePage: React.FC = () => {
   return (
     <div className="pregnancy-guide-page">
       <PublicPortalHeader />
-      <main><section className="pg-guide-content" aria-label="Cẩm nang thai kỳ">
+      <main><section ref={guide} className="pg-guide-content" aria-label="Cẩm nang thai kỳ">
 
-      <div className="pg-photo-story" ref={story}>
+      <div className="pg-photo-story">
         <header className="pg-story-intro portal-container">
           <AnimatedContent className="pg-intro-copy" distance={30} duration={0.8} stagger={0.08} trigger="mount">
-            <p className="pg-intro-label">Cẩm nang thai kỳ</p>
-            <h1>Đồng hành cùng mẹ<br /><em>qua từng tuần thai.</em></h1>
-            <p className="pg-intro-lead">Con đang lớn thế nào, cơ thể mẹ thay đổi ra sao? Chọn tuần thai để theo dõi hành trình của mẹ và chuẩn bị cho lần khám tới.</p>
+            <h1>Đồng hành cùng mẹ <span className="pg-intro-ending">qua <em>từng tuần thai.</em></span></h1>
+            <p className="pg-intro-deck">Từ lần đầu thấy con qua ảnh siêu âm đến lúc xếp túi đồ đi sinh, mỗi tuần lại có một điều mới để mẹ tìm hiểu.</p>
+            <p className="pg-intro-lead">Chọn tuần thai hiện tại để theo dõi những thay đổi của mẹ và bé, xem lịch khám và biết nên chuẩn bị gì cho chặng tiếp theo.</p>
             <div className="pg-intro-actions">
               <a className="pg-btn pg-btn-primary" href="#pregnancy-weeks">Tra cứu tuần thai <span aria-hidden="true">↓</span></a>
               <AppLink className="pg-btn" href="/dat-lich">Đặt lịch khám thai</AppLink>
             </div>
-            <a className="pg-intro-warning" href="#emergency-warning">Dấu hiệu cần đi khám ngay</a>
-            <p className="pg-intro-note">Thông tin mang tính tham khảo và không thay thế tư vấn của bác sĩ.</p>
           </AnimatedContent>
           <PregnancyHeroVideo />
         </header>
         <div className="portal-container" id="pregnancy-weeks">
           <PregnancyWeekNavigator week={selectedWeek} onWeekChange={setSelectedWeek} />
         </div>
-
-      {/* ====================================================================
-          B1. THANH HÀNH TRÌNH CỐ ĐỊNH (STICKY JOURNEY TIMELINE)
-          ==================================================================== */}
-      <nav className="pg-sticky-nav" aria-label="Điều hướng hành trình thai kỳ">
-        <div className="portal-container">
-          <PillNav
-            items={[
-              { label: 'Tam cá nguyệt 1 (tuần 1–13)', href: '#chapter-t1' },
-              { label: 'Tam cá nguyệt 2 (tuần 14–27)', href: '#chapter-t2' },
-              { label: 'Tam cá nguyệt 3 (tuần 28–40)', href: '#chapter-t3' },
-            ]}
-            activeHref={`#chapter-t${visibleTrimester}`}
-            onItemClick={(item, _index, event) => {
-              if (!item.href) return;
-              event.preventDefault();
-              scrollToSection(item.href.slice(1));
-            }}
-            theme="light"
-            surface="none"
-            itemStyle="plain"
-            hoverEffect="fill"
-            indicator="pill"
-            highlightColor="#0b4f9c"
-            highlightTextColor="#ffffff"
-            textColor="#183153"
-            collapse="never"
-            intro={false}
-            ariaLabel="Điều hướng tam cá nguyệt"
-          />
-        </div>
-      </nav>
 
       <div className="portal-container">
         {/* ====================================================================
@@ -751,7 +552,7 @@ export const PatientPregnancyGuidePage: React.FC = () => {
                       Chuẩn bị cho xét nghiệm sàng lọc đường huyết thai kỳ.
                     </li>
                     <li>
-                      Tìm hiểu lớp tiền sản [BV điền: có hay không, lịch lớp].
+                      Tìm hiểu lớp tiền sản.
                     </li>
                   </ul>
                 </div>
@@ -854,83 +655,11 @@ export const PatientPregnancyGuidePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pg-chapter-footer-note">
-                💡 <strong>Ghi chú cuối giai đoạn:</strong> Nếu đến khoảng tuần
-                41 mà mẹ chưa chuyển dạ, mẹ cần quay lại khám ngay để bác sĩ
-                quyết định hướng xử trí y khoa.
-              </div>
             </article>
             </div>
           </div>
         </div>
       </div>
-      </div>
-
-      {/* ====================================================================
-          A3. LỊCH KHÁM VÀ XÉT NGHIỆM CHI TIẾT (TIMELINE GANTT-STYLE)
-          ==================================================================== */}
-      <div role="region"
-        className="pg-timeline-section"
-        id="schedule-section"
-        aria-label="Lịch khám và xét nghiệm chi tiết"
-      >
-        <div className="portal-container">
-          <div className="pg-section-title-wrap">
-            <div className="pg-eyebrow-tag">
-              <SparkleIcon />
-              LỘ TRÌNH THĂM KHÁM TIỀN SẢN CHUẨN MỰC
-            </div>
-            <h2>Lịch khám và xét nghiệm tiền sản</h2>
-            <div className="pg-gold-rule centered" />
-            <p>
-              WHO khuyến cáo tối thiểu 8 lần tiếp xúc với nhân viên y tế: 1 lần
-              ở tam cá nguyệt 1, 2 lần ở tam cá nguyệt 2 và 5 lần ở tam cá nguyệt 3.
-              Lịch cụ thể do bác sĩ điều chỉnh theo sức khỏe của mẹ; các khoảng
-              tuần dưới đây chỉ mang tính tham khảo và có thể khác giữa các hướng dẫn.
-            </p>
-          </div>
-
-          <div className="pg-schedule-journey">
-            <nav className="pg-schedule-stops" aria-label="Chọn mốc thăm khám tiền sản">
-              {MILESTONES.map((item, index) => (
-                <button key={item.id} type="button" className="pg-schedule-stop"
-                  aria-pressed={activeMilestone === index} aria-controls="pg-schedule-detail"
-                  aria-label={`${SCHEDULE_STOPS[index]}: ${item.name}`}
-                  onClick={() => setActiveMilestone(index)}>
-                  {SCHEDULE_STOPS[index]}
-                </button>
-              ))}
-            </nav>
-            <div className="pg-schedule-layout" id="pg-schedule-detail" aria-live="polite">
-              <div className="pg-schedule-copy" key={MILESTONES[activeMilestone].id}>
-                <p className="pg-schedule-number">{SCHEDULE_STOPS[activeMilestone]}</p>
-                <h3>{MILESTONES[activeMilestone].name.replace(/^\d+\.\s*/, '')}</h3>
-                <div className="pg-schedule-details">
-                  <p><strong>Thời điểm</strong><span>{MILESTONES[activeMilestone].rangeLabel}</span></p>
-                  <p><strong>Mục đích</strong><span>{MILESTONES[activeMilestone].purpose}</span></p>
-                  <p><strong>Lưu ý</strong><span>{MILESTONES[activeMilestone].note}</span></p>
-                  {MILESTONES[activeMilestone].hospitalNote && <p><strong>Tâm An</strong><span>{MILESTONES[activeMilestone].hospitalNote}</span></p>}
-                </div>
-              </div>
-              <div className="pg-schedule-image" key={SCHEDULE_VISUALS[activeMilestone].src}>
-                <img src={SCHEDULE_VISUALS[activeMilestone].src} alt={SCHEDULE_VISUALS[activeMilestone].alt} loading="lazy" />
-              </div>
-            </div>
-          </div>
-
-          {/* Hộp lưu ý lâm sàng */}
-          <div className="pg-clinical-card">
-            <StethoscopeIcon />
-            <div>
-              <p>
-                <strong>Lưu ý từ Bác sĩ Tâm An:</strong> Mẹ mang theo sổ khám
-                thai và kết quả các lần trước đến mỗi lần khám. Nếu có thai nguy
-                cơ cao (bệnh nền, tiền sử sinh non, đa thai, tiền sản giật...),
-                bác sĩ sẽ xây dựng lịch thăm khám và theo dõi riêng biệt.
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* ====================================================================
@@ -943,10 +672,6 @@ export const PatientPregnancyGuidePage: React.FC = () => {
       >
         <div className="portal-container">
           <div className="pg-section-title-wrap">
-            <div className="pg-eyebrow-tag">
-              <SparkleIcon />
-              CẨM NANG CHĂM SÓC TOÀN DIỆN
-            </div>
             <h2>Chăm sóc sức khỏe toàn diện</h2>
             <div className="pg-gold-rule centered" />
             <p>
@@ -1397,6 +1122,94 @@ export const PatientPregnancyGuidePage: React.FC = () => {
       </div>
 
       {/* ====================================================================
+          A9. CHUẨN BỊ SINH VÀ HẬU SẢN
+          ==================================================================== */}
+      <div role="region"
+        className="pg-birth-section"
+        id="birth-prep-section"
+        aria-label="Chuẩn bị sinh và chăm sóc sau sinh"
+      >
+        <div className="portal-container">
+          <div className="pg-section-title-wrap">
+            <h2>Chuẩn bị sinh và chăm sóc sau sinh</h2>
+            <div className="pg-gold-rule centered" />
+            <p>
+              Những điều cần chuẩn bị trước và sau khi sinh.
+            </p>
+          </div>
+
+          <div className="pg-birth-grid">
+            <div className="pg-birth-card">
+              <h3>1. Phương pháp sinh &amp; Kế hoạch sinh</h3>
+              <p>
+                <strong>Chọn phương pháp sinh:</strong> Sinh thường hay mổ lấy
+                thai được quyết định cùng bác sĩ dựa trên sức khỏe của mẹ và
+                thai. Mẹ nên chủ động hỏi bác sĩ từ tam cá nguyệt 3.
+              </p>
+              <p>
+                <strong>Kế hoạch sinh:</strong> Mẹ ghi lại mong muốn (người đi
+                cùng, giảm đau, chăm sóc sau sinh, cho con bú sớm) để trao đổi
+                với bác sĩ.
+              </p>
+            </div>
+
+            <div className="pg-birth-card">
+              <h3>2. Giấy tờ &amp; Đồ dùng mang đi sinh</h3>
+              <ul>
+                <li>
+                  <strong>Giấy tờ cần mang:</strong> sổ khám thai, toàn bộ kết
+                  quả xét nghiệm và siêu âm, giấy tờ tùy thân (CCCD), thẻ bảo
+                  hiểm y tế (nếu có).
+                </li>
+                <li>
+                  <strong>Đồ dùng:</strong> Hỏi nơi dự sinh về danh sách đồ dùng
+                  cần chuẩn bị cho mẹ và bé.
+                </li>
+              </ul>
+            </div>
+
+            <div className="pg-birth-card">
+              <h3>3. Dấu hiệu chuyển dạ &amp; Quá ngày dự sinh</h3>
+              <p>
+                <strong>Dấu hiệu chuyển dạ:</strong> cơn co tử cung đều đặn
+                (khoảng 3–5 phút/cơn), mạnh dần, đau tăng lên; vỡ ối; ra dịch
+                hồng/máu. Thời điểm cần đến bệnh viện tùy từng mẹ (người sinh
+                lần đầu, thai nguy cơ cao, nhà xa bệnh viện), nên bác sĩ sẽ dặn
+                riêng ở lần khám cuối. Khi không chắc, mẹ gọi{' '}
+                <strong>1900 6868</strong>.
+              </p>
+              <p>
+                <strong>Quá ngày dự sinh:</strong> Nếu đến khoảng tuần 41 chưa
+                chuyển dạ, mẹ cần quay lại khám để bác sĩ quyết định.
+              </p>
+            </div>
+
+            <div className="pg-birth-card">
+              <h3>4. Chăm sóc sau sinh (Hậu sản)</h3>
+              <p>
+                Mẹ vẫn cần theo dõi sát sao sau khi sinh. Các dấu hiệu nguy hiểm
+                cũng có thể xảy ra sau sinh và mẹ cần liên hệ bác sĩ ngay khi
+                gặp:
+              </p>
+              <ul>
+                <li>
+                  Chảy máu âm đạo nhiều bất thường (ướt đẫm băng trong 1 giờ).
+                </li>
+                <li>Sốt cao, sản dịch có mùi hôi.</li>
+                <li>
+                  Đau hoặc sưng tấy một bên bắp chân, đau đầu dữ dội, khó thở.
+                </li>
+                <li>
+                  Vết mổ hoặc vết khâu tầng sinh môn không lành, chảy dịch.
+                </li>
+                <li>Tâm trạng suy sụp, kiệt quệ, trầm cảm sau sinh.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ====================================================================
           A8. DẤU HIỆU CẦN ĐI KHÁM NGAY (CỐ ĐỊNH, KHÔNG ẨN TRONG TAB/ACCORDION)
           ==================================================================== */}
       <div role="region"
@@ -1444,10 +1257,8 @@ export const PatientPregnancyGuidePage: React.FC = () => {
 
               {/* NHÓM 2: LIÊN HỆ BÁC SĨ NGAY */}
               <div className="pg-tier-card pg-tier-2">
-                <h3>
-                  ⚠️ Nhóm 2. Liên hệ bác sĩ ngay; nếu chưa liên lạc được thì đến
-                  cơ sở cấp cứu
-                </h3>
+                <h3>⚠️ Nhóm 2. Liên hệ bác sĩ ngay</h3>
+                <p className="pg-tier-instruction">Nếu chưa liên lạc được thì đến cơ sở cấp cứu.</p>
                 <ul className="pg-tier-list">
                   <li>
                     Ra máu âm đạo, hoặc rỉ dịch từ âm đạo (nghi ngờ vỡ ối), hoặc
@@ -1485,111 +1296,11 @@ export const PatientPregnancyGuidePage: React.FC = () => {
               </a>
             </div>
 
-            <p
-              style={{
-                fontSize: 13,
-                color: '#6F7F8F',
-                marginTop: 14,
-                marginBottom: 0,
-              }}
-            >
-              * Lưu ý: Khi đến bất kỳ cơ sở y tế nào, mẹ nói rõ mình đang mang
+            <p className="pg-emergency-note">
+              <strong>Lưu ý:</strong> Khi đến bất kỳ cơ sở y tế nào, mẹ nói rõ mình đang mang
               thai (và số tuần nếu nhớ). Danh sách này không bao gồm mọi triệu
               chứng có thể xảy ra.
             </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ====================================================================
-          A9. CHUẨN BỊ SINH VÀ HẬU SẢN
-          ==================================================================== */}
-      <div role="region"
-        className="pg-birth-section"
-        id="birth-prep-section"
-        aria-label="Chuẩn bị sinh và chăm sóc sau sinh"
-      >
-        <div className="portal-container">
-          <div className="pg-section-title-wrap">
-            <div className="pg-eyebrow-tag">
-              <SparkleIcon />
-              HÀNH TRANG VƯỢT CẠN
-            </div>
-            <h2>Chuẩn bị sinh và chăm sóc sau sinh</h2>
-            <div className="pg-gold-rule centered" />
-            <p>
-              Những điều cần chuẩn bị trước và sau khi sinh.
-            </p>
-          </div>
-
-          <div className="pg-birth-grid">
-            <div className="pg-birth-card">
-              <h3>1. Phương pháp sinh &amp; Kế hoạch sinh</h3>
-              <p>
-                <strong>Chọn phương pháp sinh:</strong> Sinh thường hay mổ lấy
-                thai được quyết định cùng bác sĩ dựa trên sức khỏe của mẹ và
-                thai. Mẹ nên chủ động hỏi bác sĩ từ tam cá nguyệt 3.
-              </p>
-              <p>
-                <strong>Kế hoạch sinh:</strong> Mẹ ghi lại mong muốn (người đi
-                cùng, giảm đau, chăm sóc sau sinh, cho con bú sớm) để trao đổi
-                với bác sĩ. Tâm An hỗ trợ: phòng sinh gia đình, sinh không đau
-                [BV điền: xác nhận dịch vụ].
-              </p>
-            </div>
-
-            <div className="pg-birth-card">
-              <h3>2. Giấy tờ &amp; Đồ dùng mang đi sinh</h3>
-              <ul>
-                <li>
-                  <strong>Giấy tờ cần mang:</strong> sổ khám thai, toàn bộ kết
-                  quả xét nghiệm và siêu âm, giấy tờ tùy thân (CCCD), thẻ bảo
-                  hiểm y tế (nếu có) [BV điền: thủ tục nhập viện].
-                </li>
-                <li>
-                  <strong>Đồ dùng:</strong> Danh sách đồ dùng cho mẹ và cho bé
-                  [BV điền: danh sách chuẩn của bệnh viện].
-                </li>
-              </ul>
-            </div>
-
-            <div className="pg-birth-card">
-              <h3>3. Dấu hiệu chuyển dạ &amp; Quá ngày dự sinh</h3>
-              <p>
-                <strong>Dấu hiệu chuyển dạ:</strong> cơn co tử cung đều đặn
-                (khoảng 3–5 phút/cơn), mạnh dần, đau tăng lên; vỡ ối; ra dịch
-                hồng/máu. Thời điểm cần đến bệnh viện tùy từng mẹ (người sinh
-                lần đầu, thai nguy cơ cao, nhà xa bệnh viện), nên bác sĩ sẽ dặn
-                riêng ở lần khám cuối. Khi không chắc, mẹ gọi{' '}
-                <strong>1900 6868</strong>.
-              </p>
-              <p>
-                <strong>Quá ngày dự sinh:</strong> Nếu đến khoảng tuần 41 chưa
-                chuyển dạ, mẹ cần quay lại khám để bác sĩ quyết định.
-              </p>
-            </div>
-
-            <div className="pg-birth-card">
-              <h3>4. Chăm sóc sau sinh (Hậu sản)</h3>
-              <p>
-                Mẹ vẫn cần theo dõi sát sao sau khi sinh. Các dấu hiệu nguy hiểm
-                cũng có thể xảy ra sau sinh và mẹ cần liên hệ bác sĩ ngay khi
-                gặp:
-              </p>
-              <ul>
-                <li>
-                  Chảy máu âm đạo nhiều bất thường (ướt đẫm băng trong 1 giờ).
-                </li>
-                <li>Sốt cao, sản dịch có mùi hôi.</li>
-                <li>
-                  Đau hoặc sưng tấy một bên bắp chân, đau đầu dữ dội, khó thở.
-                </li>
-                <li>
-                  Vết mổ hoặc vết khâu tầng sinh môn không lành, chảy dịch.
-                </li>
-                <li>Tâm trạng suy sụp, kiệt quệ, trầm cảm sau sinh.</li>
-              </ul>
-            </div>
           </div>
         </div>
       </div>
@@ -1604,25 +1315,19 @@ export const PatientPregnancyGuidePage: React.FC = () => {
       >
         <div className="portal-container">
           <div className="pg-section-title-wrap">
-            <div className="pg-eyebrow-tag">
-              <SparkleIcon />
-              HỎI ĐÁP &amp; THẮC MẮC PHỔ BIẾN
-            </div>
             <h2>Hỏi đáp thường gặp trong thai kỳ</h2>
             <div className="pg-gold-rule centered" />
-            <p>
-              Giải đáp thắc mắc phổ biến theo khuyến cáo y khoa chính thống từ
-              các chuyên gia sản phụ khoa.
-            </p>
+            <p>Tìm nhanh nội dung theo tuần thai và những phần mẹ cần xem khi chuẩn bị sinh.</p>
           </div>
 
           <div className="pg-faq-list">
             {FAQ_ITEMS.map((item, index) => {
               const isOpen = openFaqIndex === index;
+              const answerId = `pg-faq-answer-${index}`;
 
               return (
                 <div
-                  key={index}
+                  key={item.q}
                   className={`pg-faq-item ${isOpen ? 'is-open' : ''}`}
                 >
                   <button
@@ -1630,95 +1335,17 @@ export const PatientPregnancyGuidePage: React.FC = () => {
                     className="pg-faq-question"
                     onClick={() => toggleFaq(index)}
                     aria-expanded={isOpen}
+                    aria-controls={answerId}
                   >
                     <span>{item.q}</span>
                     <ChevronDownIcon className="pg-faq-chevron" />
                   </button>
-                  {isOpen && (
-                    <div className="pg-faq-answer">
-                      <p style={{ margin: 0 }}>{item.a}</p>
-                    </div>
-                  )}
+                  <div id={answerId} className="pg-faq-answer" hidden={!isOpen}>
+                    <p>{item.a}</p>
+                  </div>
                 </div>
               );
             })}
-          </div>
-        </div>
-      </div>
-
-      {/* ====================================================================
-          A11. KÊU GỌI HÀNH ĐỘNG & CUỐI TRANG
-          ==================================================================== */}
-      <div role="region"
-        className="pg-cta-section"
-        aria-label="Đặt lịch khám và nguồn tham chiếu"
-      >
-        <div className="portal-container">
-          {/* Băng CTA cuối trang */}
-          <div className="pg-cta-banner">
-            <h2 className="pg-cta-title">Mẹ cần bác sĩ sản khoa đồng hành?</h2>
-            <p className="pg-cta-desc">
-              Chủ động chọn bác sĩ giỏi, chọn giờ khám tiện lợi, chăm sóc toàn
-              diện không cần xếp hàng chờ đợi tại Bệnh viện Phụ sản Tâm An.
-            </p>
-            <div className="pg-cta-actions">
-              <AppLink href="/dat-lich" className="pg-btn-cta-primary">
-                Đặt lịch khám ngay
-              </AppLink>
-              <AppLink href="/dich-vu" className="pg-btn-cta-secondary">
-                Xem gói sinh trọn gói
-              </AppLink>
-            </div>
-            <div style={{ marginTop: 8, fontSize: 14.5, color: '#FFE0C2' }}>
-              Cấp cứu và tư vấn sản khoa 24/7: <strong>1900 6868</strong>
-            </div>
-          </div>
-
-          {/* Khối nguồn tham chiếu y khoa */}
-          <div className="pg-sources-block" id="medical-sources">
-            <div className="pg-sources-title">
-              <StethoscopeIcon />
-              <span>
-                Nguồn tham khảo y khoa chính thống &amp; Miễn trừ trách nhiệm
-              </span>
-            </div>
-            <div className="pg-sources-disclaimer">
-              Nội dung trên trang mang tính thông tin, không thay thế chẩn đoán,
-              tư vấn hay điều trị của bác sĩ. Các khoảng tuần có thể khác nhau
-              tùy hướng dẫn và tình trạng từng mẹ.
-            </div>
-            <ul className="pg-sources-list">
-              <li>
-                <strong>WHO (2016):</strong> WHO recommendations on antenatal
-                care for a positive pregnancy experience.
-              </li>
-              <li>
-                <strong>CDC:</strong> Urgent Maternal Warning Signs (Chiến dịch
-                Hear Her).
-              </li>
-              <li>
-                <strong>NHS:</strong> Vitamins, supplements and nutrition in
-                pregnancy.
-              </li>
-              <li>
-                <strong>ACOG:</strong> Các hướng dẫn lâm sàng tiền sản (siêu âm
-                hình thái, sàng lọc tiểu đường thai kỳ, vắc-xin Tdap, sàng lọc
-                GBS).
-              </li>
-            </ul>
-
-            <div className="pg-source-chips">
-              <span className="pg-source-chip">WHO 2016</span>
-              <span className="pg-source-chip">CDC Hear Her</span>
-              <span className="pg-source-chip">NHS Guidelines</span>
-              <span className="pg-source-chip">ACOG Standards</span>
-              <span
-                className="pg-source-chip"
-                style={{ background: '#E6F4FF', color: '#0B4F9C' }}
-              >
-                Hội đồng Sản khoa Tâm An Hospital
-              </span>
-            </div>
           </div>
         </div>
       </div>

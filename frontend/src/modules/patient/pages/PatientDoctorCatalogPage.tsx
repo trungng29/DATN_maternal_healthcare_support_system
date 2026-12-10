@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppLink } from '../../../app/navigation';
+import { PortalPagination } from '../../../shared/components/portal/PortalPagination';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
 import { ChatbotLauncher } from '../components/chatbot/ChatbotLauncher';
@@ -17,7 +18,6 @@ interface DoctorProfileData {
   professionalTitle?: string;
   biography?: string;
   practiceStartYear?: number;
-  languages?: string[];
   photoUrl?: string;
 }
 
@@ -236,25 +236,6 @@ function ClockIcon() {
   );
 }
 
-function GlobeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 15, height: 15 }}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <line x1="2" y1="12" x2="22" y2="12" />
-      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-    </svg>
-  );
-}
-
 function EyeIcon() {
   return (
     <svg
@@ -305,40 +286,6 @@ function CloseIcon() {
     >
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
-
-function ChevronLeftIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 16, height: 16 }}
-      aria-hidden="true"
-    >
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
-  );
-}
-
-function ChevronRightIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 16, height: 16 }}
-      aria-hidden="true"
-    >
-      <polyline points="9 18 15 12 9 6" />
     </svg>
   );
 }
@@ -405,17 +352,6 @@ function getDoctorExperienceText(startYear?: number) {
   return `Hơn ${years} năm kinh nghiệm (từ ${startYear})`;
 }
 
-function getDoctorLanguagesLabel(languages?: string[]) {
-  if (!languages || languages.length === 0) return 'Tiếng Việt';
-  const map: Record<string, string> = {
-    vi: 'Tiếng Việt',
-    en: 'Tiếng Anh',
-    fr: 'Tiếng Pháp',
-    zh: 'Tiếng Trung',
-  };
-  return languages.map((l) => map[l.toLowerCase()] || l).join(', ');
-}
-
 const RANK_GROUPS: Array<{ code: string; label: string; ranks: string[] }> = [
   { code: 'all', label: 'Tất cả chức danh / học vị', ranks: [] },
   { code: 'EXPERT', label: 'Cố vấn Chuyên gia Cao cấp', ranks: ['EXPERT'] },
@@ -438,38 +374,6 @@ const RANK_GROUPS: Array<{ code: string; label: string; ranks: string[] }> = [
   },
   { code: 'BASIC', label: 'Bác sĩ Chuyên khoa', ranks: ['BASIC'] },
 ];
-
-function generatePaginationItems(
-  currentPage: number,
-  totalPages: number,
-): (number | string)[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, '...', totalPages];
-  }
-  if (currentPage >= totalPages - 3) {
-    return [
-      1,
-      '...',
-      totalPages - 4,
-      totalPages - 3,
-      totalPages - 2,
-      totalPages - 1,
-      totalPages,
-    ];
-  }
-  return [
-    1,
-    '...',
-    currentPage - 1,
-    currentPage,
-    currentPage + 1,
-    '...',
-    totalPages,
-  ];
-}
 
 const PAGE_SIZE = 9;
 
@@ -721,10 +625,10 @@ export function PatientDoctorCatalogPage() {
       <main className="psc-main">
         <div className="portal-container psc-container">
           {/* 1. BREADCRUMB */}
-          <nav aria-label="Breadcrumb" className="psc-breadcrumb">
+          <nav aria-label="Breadcrumb" className="portal-breadcrumb">
             <AppLink href="/">Trang chủ</AppLink>
-            <span className="psc-breadcrumb-sep">/</span>
-            <span className="psc-breadcrumb-current">Đội ngũ bác sĩ</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Đội ngũ bác sĩ</span>
           </nav>
 
           {/* 2. HERO TIÊU ĐỀ TRANG */}
@@ -1143,64 +1047,12 @@ export function PatientDoctorCatalogPage() {
                 </div>
 
                 {/* 5. PHÂN TRANG (PAGINATION) 9 BÁC SĨ / TRANG */}
-                {totalPages > 1 && (
-                  <nav
-                    className="psc-pagination"
-                    aria-label="Phân trang bác sĩ"
-                  >
-                    <button
-                      type="button"
-                      className="psc-page-arrow"
-                      disabled={currentPage === 1}
-                      onClick={() => handlePageChange(currentPage - 1)}
-                      aria-label="Trang trước"
-                    >
-                      <ChevronLeftIcon />
-                      <span>Trước</span>
-                    </button>
-
-                    <div className="psc-page-numbers">
-                      {generatePaginationItems(currentPage, totalPages).map(
-                        (item, idx) => {
-                          if (item === '...') {
-                            return (
-                              <span
-                                key={`dots-${idx}`}
-                                className="psc-page-ellipsis"
-                              >
-                                …
-                              </span>
-                            );
-                          }
-                          const pageNum = Number(item);
-                          const isActive = pageNum === currentPage;
-                          return (
-                            <button
-                              key={`page-${pageNum}`}
-                              type="button"
-                              className={`psc-page-num ${isActive ? 'active' : ''}`}
-                              onClick={() => handlePageChange(pageNum)}
-                              aria-current={isActive ? 'page' : undefined}
-                            >
-                              {pageNum}
-                            </button>
-                          );
-                        },
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="psc-page-arrow"
-                      disabled={currentPage === totalPages}
-                      onClick={() => handlePageChange(currentPage + 1)}
-                      aria-label="Trang sau"
-                    >
-                      <span>Sau</span>
-                      <ChevronRightIcon />
-                    </button>
-                  </nav>
-                )}
+                <PortalPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                  label="Phân trang bác sĩ"
+                />
               </>
             )}
           </div>
@@ -1297,7 +1149,6 @@ export function PatientDoctorCatalogPage() {
                 </div>
               </div>
 
-              {/* Lưới 3 thông số chuyên môn */}
               <div className="portal-doc-modal-grid">
                 {selectedDoctor.profile?.practiceStartYear && (
                   <div className="portal-doc-metric-item">
@@ -1341,20 +1192,6 @@ export function PatientDoctorCatalogPage() {
                             )
                             .join(', ')
                         : 'Sản phụ khoa'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="portal-doc-metric-item">
-                  <div className="portal-metric-icon">
-                    <GlobeIcon />
-                  </div>
-                  <div className="portal-metric-text">
-                    <span className="portal-metric-label">Ngôn ngữ tư vấn</span>
-                    <span className="portal-metric-val">
-                      {getDoctorLanguagesLabel(
-                        selectedDoctor.profile?.languages,
-                      )}
                     </span>
                   </div>
                 </div>

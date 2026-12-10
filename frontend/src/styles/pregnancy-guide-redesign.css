@@ -1,51 +1,70 @@
 /* A quieter editorial layer for the existing Tâm An pregnancy guide. */
 .pregnancy-guide-page {
-  --guide-ink: #153f45;
-  --guide-muted: #526b68;
-  --guide-line: #cfddd5;
-  --guide-paper: #f5f7f2;
+  --guide-ink: var(--portal-text-dark);
+  --guide-heading: var(--portal-navy-dark);
+  --guide-primary: var(--portal-navy);
+  --guide-muted: var(--portal-text-muted);
+  --guide-line: var(--portal-border);
+  --guide-tint: #f2f7fa;
+  --guide-paper: var(--portal-bg);
+  --guide-accent: var(--portal-amber);
+  --guide-section-gap: clamp(40px, 5vw, 72px);
   background: var(--guide-paper);
   color: var(--guide-ink);
+  font-family: var(--font-body, 'Be Vietnam Pro', sans-serif);
 }
 
 .pregnancy-guide-page main .portal-container {
-  width: min(1200px, calc(100% - 64px));
+  width: 100%;
+  max-width: var(--portal-container-max);
 }
 
-.pg-photo-story { background: #f2f6f0; }
+.pg-guide-content, .pg-photo-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--guide-section-gap);
+}
+.pg-guide-content { padding-block-end: var(--guide-section-gap); }
+.pg-photo-story { background: var(--guide-paper); color: var(--guide-ink); }
 .pregnancy-guide-page .pg-story-intro.portal-container {
-  min-height: min(760px, calc(100svh - 120px));
-  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
-  gap: clamp(48px, 7vw, 108px);
-  padding-block: clamp(64px, 6vw, 96px) 72px;
+  min-height: auto;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: clamp(32px, 5vw, 80px);
+  padding-block: clamp(48px, 5vw, 80px) 0;
 }
 .pg-intro-copy { max-width: 610px; }
-.pg-intro-label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #52736a;
-  letter-spacing: .1em;
-  font-size: 12px;
-}
-.pg-intro-label::before { content: ''; width: 32px; height: 2px; background: #c99460; }
 .pregnancy-guide-page .pg-intro-copy h1 {
-  color: #173f45;
-  font-size: clamp(42px, 5vw, 70px);
+  color: var(--guide-heading);
+  font-size: clamp(38px, 4.15vw, 60px);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -.045em;
 }
-.pg-intro-copy h1 em { color: #628478; font-style: normal; }
-.pg-intro-lead { max-width: 47ch; margin: 26px 0 30px; color: #4c6561; font-size: 16px; line-height: 1.8; }
+.pg-intro-ending { display: block; }
+.pg-intro-copy h1 em { color: var(--guide-primary); font-style: normal; }
+.pg-intro-deck {
+  max-width: 38ch;
+  margin: clamp(24px, 2.5vw, 38px) 0 0;
+  padding-inline-start: 18px;
+  border-inline-start: 2px solid var(--guide-accent);
+  color: var(--guide-heading);
+  font-size: clamp(18px, 1.65vw, 25px);
+  font-weight: 500;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.pg-intro-lead { max-width: 47ch; margin: 18px 0 clamp(24px, 2.45vw, 38px); color: var(--guide-muted); font-size: 16px; line-height: 1.7; text-wrap: pretty; }
 .pg-intro-actions { gap: 12px; }
-.pg-intro-actions .pg-btn { min-height: 52px; padding: 13px 20px; border-radius: 6px; font-size: 14px; }
-.pg-intro-actions .pg-btn-primary { background: #1e5354; border-color: #1e5354; }
-.pg-intro-warning { display: block; width: fit-content; margin-top: 26px; font-size: 14px; font-weight: 600; }
-.pg-intro-note { margin-top: 12px; }
-.pg-story-intro .pg-story-frame { position: relative; padding: 0 0 22px 22px; }
-.pg-story-intro .pg-story-frame::before { content: ''; position: absolute; inset: 22px 22px 0 0; border: 1px solid #b8cfc0; }
-.pg-story-intro .pg-story-images { aspect-ratio: 4 / 4.3; max-height: 590px; border-radius: 220px 220px 8px 8px; }
+.pg-intro-actions .pg-btn { min-height: 48px; padding: 12px 18px; border: 1px solid var(--guide-heading); border-radius: 8px; background: #fff; color: var(--guide-heading); font-size: 14px; }
+.pg-intro-actions .pg-btn:hover { background: var(--portal-blue-soft); }
+.pg-intro-actions .pg-btn-primary { background: var(--guide-heading); color: #fff; }
+.pg-intro-actions .pg-btn-primary:hover { background: var(--guide-primary); }
+.pg-story-intro .pg-story-frame {
+  position: relative;
+  justify-self: end;
+  width: min(100%, 476px);
+}
+.pg-story-intro .pg-story-images { aspect-ratio: 1; max-height: 476px; border-radius: 220px 220px 12px 12px; }
 .pg-story-intro .pg-story-images::after { display: none; }
 .pg-hero-video-frame .pg-story-images video {
   display: block;
@@ -56,121 +75,127 @@
   object-fit: cover;
   object-position: center;
 }
-.pg-video-toggle {
-  position: absolute;
-  z-index: 3;
-  right: 16px;
-  bottom: 38px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid rgb(255 255 255 / .8);
-  border-radius: 6px;
-  color: #fff;
-  background: #173f45;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-}
 
 .pg-week-journey {
   max-width: none;
-  margin: 0 0 70px;
-  padding: clamp(28px, 4vw, 52px);
+  margin: 0;
+  padding: clamp(24px, 3vw, 40px);
   border: 1px solid var(--guide-line);
   border-radius: 12px;
-  box-shadow: 0 18px 55px rgb(29 70 60 / 6%);
+  box-shadow: var(--portal-shadow-sm);
 }
 .pg-week-journey-top { margin-bottom: 30px; }
-.pg-week-journey-question svg { width: 42px; height: 42px; stroke: #bc8151; }
+.pg-week-journey-question svg { flex: none; width: 42px; height: 42px; stroke: var(--guide-accent); }
 .pregnancy-guide-page .pg-week-journey-question h2 { color: var(--guide-ink); font-size: clamp(24px, 2.5vw, 34px); line-height: 1.2; }
-.pg-week-play { min-height: 44px; border-color: #b5cbc0; color: #245756; }
-.pg-week-play:hover, .pg-week-play[aria-pressed='true'] { background: #245756; border-color: #245756; }
-.pg-week-pill { background: #eaf2eb; color: #245756; }
-.pg-week-journey-range input { accent-color: #2f6b63; }
+.pg-week-play { min-height: 44px; border-color: var(--guide-line); color: var(--guide-heading); }
+.pg-week-play:hover, .pg-week-play[aria-pressed='true'] { background: var(--guide-heading); border-color: var(--guide-heading); }
+.pg-week-pill { background: var(--portal-blue-soft); color: var(--guide-heading); }
+.pg-week-journey-range input { accent-color: var(--guide-primary); }
 .pg-week-journey-labels button { min-height: 44px; }
-.pg-week-journey-labels button.active { color: #1e6058; }
+.pg-week-journey-labels button.active { color: var(--guide-primary); }
 .pg-week-journal-layout { margin-top: 26px; padding-top: 26px; gap: clamp(28px, 4vw, 52px); }
-.pg-week-journal-layout .pg-story-images { max-height: none; aspect-ratio: 1 / .83; border-radius: 6px; }
+.pg-week-journal-layout .pg-story-images { width: 100%; max-height: none; aspect-ratio: 1 / .83; border-radius: 6px; }
 .pg-week-journey-heading h3 { color: var(--guide-ink); }
-.pg-week-journey-heading span { background: #e5efe8; color: #275b50; }
+.pg-week-journey-heading span { background: var(--portal-blue-soft); color: var(--guide-heading); }
+.pg-week-journey-subtitle, .pg-week-journey-note,
+.pg-photo-story .pg-story-frame :is(small, figcaption p) { color: var(--guide-muted); }
 .pg-week-journey-columns { gap: 12px; margin-top: 20px; }
-.pg-week-journey-columns article { padding: 18px; background: #f4f7f2; border-color: #9ab7a5; }
-.pg-week-journey-columns h4 { color: #245756; }
-.pg-week-journey-milestones span.active { background: #245756; border-color: #245756; }
-.pg-story-read { font-weight: 700; }
+.pg-week-journey-columns article { padding: 18px; background: var(--guide-tint); border-color: var(--guide-line); }
+.pg-week-journey-columns h4 { color: var(--guide-heading); }
+.pg-week-journey-milestones span.active { background: var(--guide-heading); border-color: var(--guide-heading); }
+.pg-story-read { color: var(--guide-primary); font-weight: 700; }
 
-.pg-sticky-nav { border-block: 1px solid #dce7df; box-shadow: 0 8px 25px rgb(24 61 50 / 5%); }
-.pg-section { padding-block: 90px; }
-.pg-chapter-container { gap: 100px; }
+.pg-photo-story .pg-section { padding-block: 0; }
+.pg-chapter-container { gap: var(--guide-section-gap); }
 .pg-photo-chapter, .pg-photo-chapter:nth-child(2) { gap: clamp(30px, 5vw, 74px); }
 .pg-photo-margin .pg-story-images { border-radius: 180px 180px 8px 8px; }
-/* Give the sticky photo enough chapter height to remain in view while reading. */
-@media (min-width: 961px) {
-  .pg-photo-chapter { min-height: 110svh; }
-  .pg-photo-chapter > .pg-chapter-card { align-self: stretch; }
-  .pg-photo-chapter > .pg-photo-margin { align-self: start; }
+.pg-photo-margin {
+  top: calc(var(--pg-header-height, 120px) + 24px);
+}
+.pg-guide-content :is(#pregnancy-weeks, .pg-photo-chapter, #topics-section, #birth-prep-section, #emergency-warning) {
+  scroll-margin-top: calc(var(--pg-header-height, 120px) + 20px);
 }
 .pg-photo-story .pg-story-frame figcaption { padding-top: 20px; }
 .pg-story-frame strong { color: var(--guide-ink); }
 .pg-chapter-card, .pg-chapter-card.t1, .pg-chapter-card.t2, .pg-chapter-card.t3 {
   padding: clamp(26px, 3vw, 44px);
-  border: 1px solid #d8e4da;
+  border: 1px solid var(--guide-line);
   border-radius: 12px;
   background: #fff;
   transform: none;
 }
 .pg-chapter-card::before { display: none; }
-.pg-chapter-header { margin-bottom: 28px; padding-bottom: 26px; border-bottom: 1px solid #e0e9e1; }
-.pg-arch-badge, .pg-arch-badge.t1, .pg-arch-badge.t2, .pg-arch-badge.t3 { background: #245756 !important; border: 0 !important; box-shadow: none; }
-.pg-arch-label { color: #d6e6db; }
+.pg-chapter-header { margin-bottom: 28px; padding-bottom: 26px; border-bottom: 1px solid var(--guide-divider); }
+.pg-arch-badge, .pg-arch-badge.t1, .pg-arch-badge.t2, .pg-arch-badge.t3 { background: var(--guide-heading) !important; border: 0 !important; box-shadow: none; }
+.pg-arch-label { color: #eaf4ff; }
 .pregnancy-guide-page .pg-chapter-title-group h2 { color: var(--guide-ink); font-size: clamp(28px, 3vw, 40px); }
 .pg-approx-pill { padding: 0; border: 0; background: none; color: var(--guide-muted); }
 .pg-quad-grid { gap: 0 24px; }
-.pg-quad-cell, .pg-quad-cell:nth-child(n) { min-height: 0; padding: 22px 0; border: 0; border-top: 1px solid #e0e9e1; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.pg-quad-cell, .pg-quad-cell:nth-child(n) { min-height: 0; padding: 22px 0; border: 0; border-top: 1px solid var(--guide-divider); border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
 .pg-quad-cell:hover { transform: none; box-shadow: none; }
-.pg-quad-cell-header { color: #245756; }
-.pg-quad-cell-header svg, .pg-quad-cell.t1 .pg-quad-cell-header svg, .pg-quad-cell.t2 .pg-quad-cell-header svg, .pg-quad-cell.t3 .pg-quad-cell-header svg { color: #b77b4d; }
-.pg-cell-tag { margin-top: 14px; background: #edf4ee; border: 0; color: #365f52; }
+.pg-quad-cell-header { color: var(--guide-heading); }
+.pg-quad-cell-header svg, .pg-quad-cell.t1 .pg-quad-cell-header svg, .pg-quad-cell.t2 .pg-quad-cell-header svg, .pg-quad-cell.t3 .pg-quad-cell-header svg { color: var(--guide-accent); }
+.pg-cell-tag { margin-top: 14px; background: var(--portal-blue-soft); border: 0; color: var(--guide-heading); }
 
-.pg-timeline-section, .pg-birth-section { background: #edf3ed; }
-.pg-timeline-section, .pg-topics-section, .pg-emergency-section, .pg-birth-section, .pg-faq-section { padding-block: clamp(70px, 8vw, 110px); }
-.pg-section-title-wrap { max-width: 760px; margin-bottom: 52px; }
-.pregnancy-guide-page .pg-section-title-wrap h2 { color: var(--guide-ink); font-size: clamp(30px, 3.4vw, 46px); line-height: 1.2; }
+.pg-topics-section, .pg-birth-section, .pg-emergency-section, .pg-faq-section {
+  padding-block: 0;
+  border-block: 0;
+  background: var(--guide-paper);
+}
+.pg-section-title-wrap { max-width: 760px; margin: 0 0 clamp(24px, 3vw, 40px); text-align: left; }
+.pg-section-title-wrap .pg-gold-rule.centered { margin-inline: 0; }
+.pregnancy-guide-page .pg-section-title-wrap h2 { margin-block-start: 0; color: var(--guide-ink); font-size: clamp(30px, 3.4vw, 46px); line-height: 1.2; }
 .pg-section-title-wrap p { line-height: 1.8; }
-.pg-gantt-wrapper { background: #fff; border: 1px solid #d7e3da; border-radius: 10px; }
+.pg-gold-rule { background: var(--guide-accent); }
+.pg-eyebrow-tag { color: var(--guide-muted); }
+.pg-gantt-wrapper { background: #fff; border: 1px solid var(--guide-line); border-radius: 10px; }
 .pg-milestones-list { gap: 16px; }
-.pg-milestone-card, .pg-birth-card, .pg-birth-card:nth-child(n) { border: 1px solid #d9e4db; border-radius: 10px; background: #fff; box-shadow: none; }
-.pg-milestone-card.highlighted { border-color: #6e9a83; background: #f8fbf7; }
-.pg-milestone-badge { background: #e8f1e9; color: #285e50; }
-.pg-clinical-card { border-color: #cfdfd2; background: #fff; }
-.pg-topics-section { background: #214d4d; }
-.pregnancy-guide-page .pg-topics-section .pg-section-title-wrap h2 { color: #fff; }
-.pg-tab-btn { min-height: 48px; border-radius: 6px; }
+.pg-milestone-card, .pg-birth-card, .pg-birth-card:nth-child(n) { border: 1px solid var(--guide-line); border-radius: 10px; background: #fff; box-shadow: none; }
+.pg-milestone-card.highlighted { border-color: var(--guide-primary); background: var(--guide-tint); }
+.pg-milestone-badge { background: var(--portal-blue-soft); color: var(--guide-heading); }
+.pg-clinical-card { border-color: var(--guide-line); background: #fff; }
+.pg-topics-section { color: var(--guide-ink); }
+.pg-topics-section .pg-section-title-wrap p { color: var(--guide-muted); }
+.pg-tabs-nav { justify-content: flex-start; }
+.pg-tab-btn { min-height: 48px; border: 1px solid var(--guide-line); border-radius: 8px; background: #fff; color: var(--guide-heading); }
+.pg-tab-btn:hover { background: var(--portal-blue-soft); color: var(--guide-heading); border-color: var(--guide-primary); }
+.pg-tab-btn.active { background: var(--guide-heading); border-color: var(--guide-heading); color: #fff; }
+.pg-tab-btn:not(.active) svg { color: var(--guide-primary); }
+.pg-tab-btn.active svg { color: inherit; }
+.pg-topics-section .pg-tab-title { color: var(--guide-heading); }
 .pg-tab-content { border-radius: 10px; }
-.pg-topic-box, .pg-topic-box:nth-child(n), .pg-discomfort-card { background: #f4f8f3; border-color: #dce9dd; border-radius: 8px; }
+.pg-topic-box, .pg-topic-box:nth-child(n), .pg-discomfort-card { background: var(--guide-tint); border-color: var(--guide-divider); border-radius: 8px; }
 .pg-emergency-box { border-radius: 10px; }
-.pg-faq-item, .pg-faq-item.is-open { border-radius: 8px; background: #f7faf6; border-color: #dce8de; }
-.pg-cta-section { background: #214d4d; }
 .pregnancy-guide-page :is(a, button) { transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .2s ease; }
-.pregnancy-guide-page .pg-btn:hover { transform: translateY(-2px); }
-.pregnancy-guide-page :is(a, button, input):focus-visible { outline: 3px solid #bd8050; outline-offset: 3px; }
+.pregnancy-guide-page :is(a, button, input, summary):focus-visible { outline: 2px solid var(--guide-primary); outline-offset: 3px; }
 
+@media (min-width: 961px) {
+  .pg-intro-copy { max-width: 672px; }
+  .pg-intro-ending { display: inline; }
+  .pg-intro-copy h1 em { display: block; }
+  .pg-intro-deck {
+    max-width: none;
+    margin-block-start: clamp(24px, 2.1vw, 30px);
+    font-size: clamp(18px, 1.65vw, 24px);
+    text-wrap: wrap;
+  }
+  .pg-intro-lead { max-width: 54ch; }
+}
 @media (max-width: 960px) {
-  .pregnancy-guide-page .pg-story-intro.portal-container { min-height: auto; gap: 36px; }
-  .pg-section { padding-block: 64px; }
-  .pg-chapter-container { gap: 64px; }
+  .pregnancy-guide-page .pg-story-intro.portal-container { gap: 28px; }
   .pg-photo-margin .pg-story-images { border-radius: 8px; }
 }
 @media (max-width: 680px) {
-  .pregnancy-guide-page main .portal-container { width: calc(100% - 36px); }
-  .pregnancy-guide-page .pg-story-intro.portal-container { padding-block: 48px; }
-  .pregnancy-guide-page .pg-intro-copy h1 { font-size: clamp(37px, 10vw, 52px); }
-  .pg-intro-actions { flex-direction: column; }
-  .pg-intro-actions .pg-btn { width: 100%; }
-  .pg-story-intro .pg-story-frame { padding: 0 0 12px 12px; }
+  .pregnancy-guide-page .pg-story-intro.portal-container { grid-template-columns: minmax(0, 1fr); padding-block: 38px 0; }
+  .pregnancy-guide-page .pg-intro-copy h1 { font-size: clamp(32px, 8.6vw, 48px); }
+  .pg-intro-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-intro-actions .pg-btn { padding-inline: 8px; text-align: center; white-space: normal; }
   .pg-story-intro .pg-story-images { aspect-ratio: 4 / 3; border-radius: 120px 120px 6px 6px; }
-  .pg-week-journey { margin-bottom: 48px; padding: 22px; }
+  .pg-week-journey { padding: 20px; }
   .pg-week-journey-top { align-items: flex-start; }
+  .pg-week-journey-question { gap: 8px; }
+  .pg-week-journey-question svg { width: 28px; height: 28px; }
+  .pregnancy-guide-page .pg-week-journey-question h2 { font-size: clamp(15px, 4.6vw, 24px); }
   .pg-week-journey-actions { width: 100%; }
   .pg-week-journey-labels { gap: 0; }
   .pg-week-journey-labels button { font-size: 12px; }
@@ -184,13 +209,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pregnancy-guide-page :is(a, button) { transition: none; }
-  .pregnancy-guide-page .pg-btn:hover { transform: none; }
 }
 
 /* Frame and card system: one quiet outer edge, with lighter internal dividers. */
 .pregnancy-guide-page {
-  --guide-frame: #cbdcd1;
-  --guide-divider: #e1ebe3;
+  --guide-frame: var(--guide-line);
+  --guide-divider: var(--portal-border-soft);
   --guide-card-radius: 16px;
 }
 .pregnancy-guide-page :is(.pg-week-journey, .pg-chapter-card, .pg-gantt-wrapper,
@@ -201,52 +225,52 @@
 }
 .pregnancy-guide-page .pg-week-journey {
   background: #fff;
-  border-top: 4px solid #709b84;
+  border-top: 4px solid var(--guide-primary);
 }
 .pg-week-journal-layout { border-top: 1px solid var(--guide-divider); }
 .pg-week-journey-columns article {
   border: 0;
-  border-top: 2px solid #90b19d;
+  border-top: 2px solid #bdd5ed;
   border-radius: 0 0 8px 8px;
   padding: 20px;
 }
 .pg-week-journey-milestones span {
-  border-color: #d0dfd4;
+  border-color: var(--guide-line);
   background: #fff;
 }
 .pregnancy-guide-page .pg-chapter-card {
-  border-top: 4px solid #a8c2ad;
+  border-top: 4px solid #bdd5ed;
   background: #fff;
 }
 .pregnancy-guide-page .pg-chapter-card.highlighted {
-  border-color: #8aaf98;
-  border-top-color: #376f5f;
+  border-color: #9ebfe0;
+  border-top-color: var(--guide-primary);
 }
 .pg-chapter-header { border-color: var(--guide-divider); }
 .pg-quad-grid { gap: 0 28px; }
 .pg-quad-cell, .pg-quad-cell:nth-child(n) { border-top-color: var(--guide-divider); }
 .pg-cell-tag { border-radius: 5px; }
 .pregnancy-guide-page .pg-gantt-wrapper { padding: clamp(24px, 3vw, 36px); }
-.pg-gantt-track { background: #edf3ee; }
+.pg-gantt-track { background: var(--guide-tint); }
 .pg-milestone-card, .pg-birth-card, .pg-birth-card:nth-child(n) {
   padding: clamp(24px, 2.5vw, 32px);
   transition: border-color .2s ease, background-color .2s ease;
 }
 .pregnancy-guide-page .pg-milestone-card.highlighted {
-  border-color: #729d82;
-  background: #f5faf5;
-  box-shadow: inset 0 3px #729d82;
+  border-color: #83aed8;
+  background: var(--guide-tint);
+  box-shadow: inset 0 3px #83aed8;
 }
 .pg-milestone-note {
-  border-left: 2px solid #b9d0bd;
+  border-left: 2px solid #bdd5ed;
   border-radius: 0;
-  background: #f5f8f4;
+  background: var(--guide-tint);
 }
-.pg-clinical-card { border-left: 4px solid #8cb19a !important; }
+.pg-clinical-card { border-left: 4px solid #8eb4db !important; }
 .pg-tab-content { padding: clamp(24px, 3.5vw, 44px); }
 .pg-topic-box, .pg-topic-box:nth-child(n), .pg-discomfort-card {
   border: 0;
-  border-top: 2px solid #b5ceba;
+  border-top: 2px solid #bdd5ed;
   border-radius: 0 0 8px 8px;
   box-shadow: none;
   padding: 24px;
@@ -261,8 +285,28 @@
 .pg-tier-card { border-radius: 8px; box-shadow: none; }
 .pg-tier-1 { background: #fff3f0; border: 1px solid #ecc7be; }
 .pg-tier-2 { background: #fff9ed; border: 1px solid #ead9b6; }
+.pregnancy-guide-page .pg-tier-2 h3 { margin-bottom: 4px; text-wrap: wrap; }
+.pregnancy-guide-page .pg-tier-instruction { margin: 0 0 14px; color: #78350f; font-size: 15px; font-weight: 600; line-height: 1.5; }
 .pg-emergency-hotline-bar { border-radius: 8px; background: #a33930; box-shadow: none; }
-.pg-faq-list { gap: 0; border-block: 1px solid var(--guide-frame); }
+.pregnancy-guide-page .pg-emergency-hotline-text { color: #fff; line-height: 1.55; }
+.pregnancy-guide-page .pg-emergency-note {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-inline-start: 3px solid #b95e4f;
+  background: #fff3f0;
+  color: var(--guide-ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.pg-faq-list {
+  max-width: none;
+  margin: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--guide-frame);
+  border-radius: var(--guide-card-radius);
+  background: #fff;
+}
 .pg-faq-item, .pg-faq-item.is-open {
   border: 0;
   border-bottom: 1px solid var(--guide-divider);
@@ -271,15 +315,38 @@
   box-shadow: none;
 }
 .pg-faq-item:last-child { border-bottom: 0; }
-.pg-faq-item.is-open { background: #f5f9f5; }
-.pg-faq-question { min-height: 68px; }
-.pg-faq-chevron { color: #55816a; }
+.pg-faq-item.is-open { background: var(--portal-blue-soft); box-shadow: inset 3px 0 var(--guide-primary); }
+.pregnancy-guide-page .pg-faq-question {
+  min-height: 68px;
+  padding: 16px 24px;
+  color: var(--guide-heading);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.pregnancy-guide-page .pg-faq-question:hover { color: var(--guide-primary); }
+.pregnancy-guide-page .pg-faq-question:focus-visible { outline-offset: -3px; }
+.pg-faq-chevron {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--portal-blue-soft);
+  color: var(--guide-primary);
+}
+.pg-faq-item.is-open .pg-faq-chevron { background: var(--guide-primary); color: #fff; }
+.pregnancy-guide-page .pg-faq-answer { padding: 0 24px 24px; color: var(--guide-ink); font-size: 16px; line-height: 1.7; }
+.pg-faq-answer p { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
 @media (max-width: 680px) {
   .pregnancy-guide-page { --guide-card-radius: 12px; }
+  .pg-emergency-box { padding: 20px; }
+  .pg-tier-card { padding: 16px; }
+  .pregnancy-guide-page .pg-tier-2 h3 { font-size: 15px; }
   .pg-week-journey-columns article { padding: 18px; }
   .pg-milestone-card, .pg-birth-card, .pg-birth-card:nth-child(n) { padding: 24px; }
-  .pg-faq-question { padding-inline: 16px; }
-  .pg-faq-answer { padding-inline: 16px; }
+  .pregnancy-guide-page .pg-faq-question { padding-inline: 16px; font-size: 16px; }
+  .pregnancy-guide-page .pg-faq-answer { padding-inline: 16px; }
 }
 
 /* Prenatal schedule: keep every name and range readable outside the bars. */
@@ -297,26 +364,26 @@
 .pg-gantt-header {
   margin: 0;
   padding: 0 0 16px;
-  border-bottom: 1px solid #dbe7dd;
-  color: #526b68;
+  border-bottom: 1px solid var(--guide-line);
+  color: var(--guide-muted);
   font-size: 13px;
   letter-spacing: 0;
   text-transform: none;
 }
-.pg-gantt-scale { position: relative; height: 20px; color: #526b68; font-variant-numeric: tabular-nums; }
+.pg-gantt-scale { position: relative; height: 20px; color: var(--guide-muted); font-variant-numeric: tabular-nums; }
 .pg-gantt-scale span { position: absolute; top: 0; transform: translateX(-50%); }
 .pg-gantt-scale span:nth-child(1) { left: 0; transform: none; }
 .pg-gantt-scale span:nth-child(2) { left: 30%; }
 .pg-gantt-scale span:nth-child(3) { left: 65%; }
 .pg-gantt-scale span:nth-child(4) { right: 0; transform: none; }
 .pg-gantt-row { gap: 0; }
-.pg-gantt-item { min-height: 76px; padding: 14px 0; border-bottom: 1px solid #e8efea; }
+.pg-gantt-item { min-height: 76px; padding: 14px 0; border-bottom: 1px solid var(--guide-divider); }
 .pg-gantt-item:last-child { border-bottom: 0; padding-bottom: 0; }
-.pg-gantt-label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: #214c53; font-size: 14px; line-height: 1.45; white-space: normal; }
-.pg-gantt-range { color: #607773; font-size: 12px; font-weight: 500; }
-.pg-gantt-track { height: 10px; overflow: visible; background: #e9f1eb; }
-.pg-gantt-bar { top: 0; bottom: 0; min-width: 0; background: #78a995; border-radius: 99px; box-shadow: none; }
-.pg-gantt-bar.highlighted { background: #245f53; box-shadow: 0 0 0 2px #c2ded0; transform: none; }
+.pg-gantt-label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--guide-heading); font-size: 14px; line-height: 1.45; white-space: normal; }
+.pg-gantt-range { color: var(--guide-muted); font-size: 12px; font-weight: 500; }
+.pg-gantt-track { height: 10px; overflow: visible; background: var(--guide-tint); }
+.pg-gantt-bar { top: 0; bottom: 0; min-width: 0; background: #8eb4db; border-radius: 99px; box-shadow: none; }
+.pg-gantt-bar.highlighted { background: var(--guide-heading); box-shadow: 0 0 0 2px #c5dbf0; transform: none; }
 .pregnancy-guide-page .pg-milestone-card { background: #fff; border-color: var(--guide-frame); box-shadow: none; }
 @media (max-width: 680px) {
   .pg-gantt-header { grid-template-columns: 1fr; gap: 12px; }
@@ -324,34 +391,18 @@
   .pg-gantt-track { margin-bottom: 4px; }
 }
 
-/* A chapter-like timeline keeps the original clinical details together. */
-.pg-schedule-journey { margin: 0 0 40px; padding: clamp(24px, 4vw, 48px); border: 1px solid #d1e0d4; border-radius: 16px; background: #fff; }
-.pg-schedule-stops { display: grid; grid-template-columns: repeat(7, minmax(112px, 1fr)); gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; padding-bottom: 4px; }
-.pg-schedule-stop { display: block; min-height: 52px; padding: 8px 4px 14px; border: 0; border-bottom: 2px solid #d7e2db; border-radius: 0; background: transparent; color: #637a73; font: 600 13px/1.35 'Be Vietnam Pro', sans-serif; text-align: left; white-space: nowrap; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
-.pg-schedule-stop:hover { color: #214c53; border-color: #8fb19f; }
-.pg-schedule-stop[aria-pressed='true'] { color: #214c53; border-bottom-color: #214c53; }
-.pg-schedule-stop:focus-visible { outline: 3px solid #ba7b42; outline-offset: -3px; }
-.pg-schedule-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: clamp(32px, 5vw, 72px); padding-top: clamp(32px, 4vw, 52px); }
-.pg-schedule-copy { min-width: 0; }
-.pg-schedule-number { margin: 0 0 12px; color: #245756; font-size: clamp(32px, 4vw, 54px); font-weight: 700; line-height: 1.12; letter-spacing: -.035em; }
-.pregnancy-guide-page .pg-schedule-copy h3 { margin: 0 0 24px; color: #173f45; font-size: clamp(20px, 2vw, 26px); line-height: 1.35; }
-.pg-schedule-details { padding: 8px 24px; border-radius: 12px; background: #f1f6f1; }
-.pg-schedule-details p { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 16px; margin: 0; padding: 16px 0; color: #405c58; font-size: 14px; line-height: 1.7; }
-.pg-schedule-details p + p { border-top: 1px solid #d9e6dc; }
-.pg-schedule-details strong { color: #28574f; font-weight: 600; }
-.pg-schedule-image { position: relative; min-width: 0; min-height: 460px; height: 100%; max-height: 680px; overflow: hidden; border-radius: 12px; background: #e0e9e1; }
-.pg-schedule-image img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
-@media (prefers-reduced-motion: no-preference) {
-  .pg-schedule-copy, .pg-schedule-image { animation: pg-schedule-enter .35s ease both; }
-  @keyframes pg-schedule-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-}
-@media (max-width: 800px) {
-  .pg-schedule-journey { padding: 24px; }
-  .pg-schedule-layout { grid-template-columns: 1fr; gap: 24px; padding-top: 28px; }
-  .pg-schedule-image { min-height: 0; height: auto; aspect-ratio: 4 / 3; }
-}
-@media (max-width: 480px) {
-  .pg-schedule-journey { padding: 20px; }
-  .pg-schedule-details { padding: 8px 16px; }
-  .pg-schedule-details p { grid-template-columns: 1fr; gap: 4px; }
+.pregnancy-guide-page .pg-floating-bar { width: max-content; gap: 16px; }
+
+@media (max-width: 600px) {
+  .pregnancy-guide-page .pg-floating-bar {
+    inset-inline: 12px 76px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    width: auto;
+    gap: 8px;
+    padding: 4px 5px 4px 10px;
+  }
+
+  .pg-floating-link { font-size: 12px; line-height: 1.35; }
+  .pg-floating-call-btn { padding-inline: 10px; }
 }

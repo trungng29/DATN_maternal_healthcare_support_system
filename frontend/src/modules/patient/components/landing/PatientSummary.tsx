@@ -239,8 +239,6 @@ export function PatientSummary({ doctors }: { doctors: LandingDoctor[] }) {
       <div className="patient-summary-links">
         <AppLink href="/dat-lich">Đặt lịch khám</AppLink>
         <AppLink href="/lich-hen">Lịch hẹn của tôi</AppLink>
-        <AppLink href="/ho-so-kham">Hồ sơ khám & bệnh án</AppLink>
-        <AppLink href="/lich-uong-thuoc">Lịch uống thuốc</AppLink>
         <AppLink href="/ho-so/hoan-thien">Hồ sơ bệnh nhân</AppLink>
       </div>
     </section>

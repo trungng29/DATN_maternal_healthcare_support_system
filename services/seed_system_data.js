@@ -4245,19 +4245,24 @@ async function main() {
     roomMap[rm.code] = rmRes.rows[0];
   }
 
+  const workdays = [1, 2, 3, 4, 5, 6];
+  const rotationDays = [2, 6];
+  const regularDays = workdays.filter((day) => !rotationDays.includes(day));
+  const morning = { startTime: '07:00:00', endTime: '12:00:00', days: workdays };
+  const afternoon = { startTime: '13:00:00', endTime: '18:00:00', days: workdays };
   const doctorRoomShifts = [
-    { roomCode: 'P.201', startTime: '07:30:00', endTime: '12:00:00' }, // 0: BS. Lê Thu Hà (Trưởng khoa Sản - P.201 Ca sáng)
-    { roomCode: 'P.203', startTime: '07:30:00', endTime: '12:00:00' }, // 1: PGS. TS. BS. Nguyễn Quang Minh (CĐTS - P.203 Ca sáng)
-    { roomCode: 'P.201', startTime: '12:30:00', endTime: '17:00:00' }, // 2: ThS. BS. Trần Thanh Mai (Sản Phụ khoa - P.201 Ca chiều)
-    { roomCode: 'P.203', startTime: '12:30:00', endTime: '17:00:00' }, // 3: BS. CKI. Đặng Kim Oanh (Y học bào thai - P.203 Ca chiều)
-    { roomCode: 'P.201', startTime: '17:30:00', endTime: '20:30:00' }, // 4: BS. CKII. Vũ Hoàng Long (Chăm sóc sau sinh - P.201 Ca tối)
-    { roomCode: 'P.207', startTime: '07:30:00', endTime: '12:00:00' }, // 5: BS. CKI. Phạm Thùy Dương (Nội tiết thai kỳ - P.207 Ca sáng)
-    { roomCode: 'P.207', startTime: '12:30:00', endTime: '17:00:00' }, // 6: BS. Nguyễn Hồng Nhung (Sản Phụ khoa - P.207 Ca chiều)
-    { roomCode: 'P.207', startTime: '17:30:00', endTime: '20:30:00' }, // 7: TS. BS. Đoàn Văn Bắc (Chuyên gia Cố vấn - P.207 Ca tối)
-    { roomCode: 'P.202', startTime: '07:30:00', endTime: '12:00:00' }, // 8: BS. Hoàng Minh Tuấn (BASIC - P.202 Ca sáng)
-    { roomCode: 'P.208', startTime: '07:30:00', endTime: '12:00:00' }, // 9: BS. Trần Mai Anh (BASIC - P.208 Ca sáng)
-    { roomCode: 'P.208', startTime: '12:30:00', endTime: '17:00:00' }, // 10: BS. Lê Văn Đức (BASIC - P.208 Ca chiều)
-    { roomCode: 'P.202', startTime: '12:30:00', endTime: '17:00:00' }, // 11: BS. Bùi Thảo Linh (BASIC - P.202 Ca chiều)
+    { roomCode: 'P.201', ...morning }, // BS. Lê Thu Hà
+    { roomCode: 'P.203', ...morning }, // PGS. TS. BS. Nguyễn Quang Minh
+    { roomCode: 'P.201', ...afternoon, days: regularDays }, // ThS. BS. Trần Thanh Mai
+    { roomCode: 'P.203', ...afternoon }, // BS. CKI. Đặng Kim Oanh
+    { roomCode: 'P.201', ...afternoon, days: rotationDays }, // BS. CKII. Vũ Hoàng Long
+    { roomCode: 'P.207', ...morning }, // BS. CKI. Phạm Thùy Dương
+    { roomCode: 'P.207', ...afternoon, days: regularDays }, // BS. Nguyễn Hồng Nhung
+    { roomCode: 'P.207', ...afternoon, days: rotationDays }, // BS. Đoàn Văn Bắc
+    { roomCode: 'P.202', ...morning }, // BS. Hoàng Minh Tuấn
+    { roomCode: 'P.208', ...morning }, // BS. Trần Mai Anh
+    { roomCode: 'P.208', ...afternoon }, // BS. Lê Văn Đức
+    { roomCode: 'P.202', ...afternoon }, // BS. Bùi Thảo Linh
   ];
   const doctorsDef = [
     {
@@ -4425,8 +4430,7 @@ async function main() {
       );
     }
 
-    // Lịch làm việc chuẩn từ Thứ 2 đến Thứ 7 (day_of_week: 1 -> 6 theo chuẩn doctor-service, Chủ nhật nghỉ)
-    for (let day = 1; day <= 6; day++) {
+    for (const day of shift.days) {
       await clients.doctor.query(
         `INSERT INTO doctor_schedules (id, doctor_id, day_of_week, start_time, end_time, slot_duration_minutes, room_id, effective_from, timezone, status, version, created_at, updated_at)
          VALUES (gen_random_uuid(), $1, $2, $3, $4, 30, $5, $6, 'Asia/Ho_Chi_Minh', 'ACTIVE', 1, NOW(), NOW())`,

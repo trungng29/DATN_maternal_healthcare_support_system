@@ -35,6 +35,24 @@
   box-sizing: border-box;
 }
 
+.portal-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: #64748b;
+  font-size: 13.5px;
+}
+
+.portal-breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.portal-breadcrumb a:hover { color: var(--portal-navy); }
+.portal-breadcrumb [aria-current='page'] { color: var(--portal-navy); font-weight: 600; }
+
 /* --------------------------------------------------------------------------
    PUBLIC HEADER (2-TIER VINMEC-STYLE HOSPITALS NAVBAR)
    -------------------------------------------------------------------------- */
@@ -67,6 +85,7 @@ body:has(.portal-landing-shell) {
 .portal-landing-shell {
   min-height: 100dvh;
   display: block;
+  background: var(--portal-bg);
 }
 
 .portal-landing-header-anchor {
@@ -75,32 +94,14 @@ body:has(.portal-landing-shell) {
   z-index: 1000;
 }
 
-.portal-landing-loading {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  background: #faf3e4;
-}
-
-.portal-landing-loading img {
-  position: absolute;
-  inset: 0;
+.portal-landing-frame {
+  position: sticky;
+  top: 120px;
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: .35;
-}
-
-.portal-landing-loading span {
-  position: relative;
-  margin: 24px;
-  padding: 16px 24px;
-  border-radius: 16px;
-  background: #ffffffed;
-  color: var(--portal-navy);
-  text-align: center;
+  height: max(240px, calc(100dvh - 120px));
+  border: 0;
+  background: var(--portal-bg);
 }
 
 .public-portal-header {
@@ -144,59 +145,6 @@ body:has(.portal-landing-shell) {
 
 .portal-brand:hover {
   opacity: 0.9;
-}
-
-.portal-brand-symbol {
-  height: 56px;
-  width: auto;
-  object-fit: contain;
-  display: block;
-}
-
-.portal-brand-typography {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.portal-brand-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.brand-name-main {
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  color: var(--portal-navy);
-  line-height: 1;
-  font-family:
-    'Be Vietnam Pro',
-    -apple-system,
-    sans-serif;
-}
-
-.brand-badge-sub {
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--portal-amber);
-  letter-spacing: 0.08em;
-}
-
-.portal-brand-slogan-text {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #475569;
-  letter-spacing: -0.01em;
-  margin-top: 3px;
-  white-space: nowrap;
-  line-height: 1.2;
-}
-
-.portal-brand-slogan-text .slogan-accent {
-  color: var(--portal-amber);
-  font-weight: 800;
 }
 
 .portal-footer-brand-wrap {
@@ -1946,21 +1894,6 @@ body:has(.portal-landing-shell) {
   }
   .public-portal-header .portal-brand {
     min-width: 0;
-    gap: 8px;
-  }
-  .public-portal-header .portal-brand-symbol {
-    height: 36px;
-    max-width: 40px;
-  }
-  .public-portal-header .brand-name-main {
-    font-size: 22px;
-  }
-  .public-portal-header .brand-badge-sub {
-    font-size: 9px;
-  }
-  .public-portal-header .portal-brand-slogan-text {
-    font-size: 11px;
-    white-space: normal;
   }
   .public-portal-header .portal-header-top-actions {
     display: contents;
@@ -2068,37 +2001,6 @@ body:has(.portal-landing-shell) {
   min-height: calc(100vh - 360px);
   padding: 24px 0 80px;
   background: #f8fafc;
-}
-
-.portal-specialty-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: #64748b;
-  margin-bottom: 24px;
-}
-
-.portal-specialty-breadcrumb-link {
-  color: var(--portal-navy);
-  text-decoration: none;
-  font-weight: 600;
-  transition: color 0.15s ease;
-}
-
-.portal-specialty-breadcrumb-link:hover {
-  color: #1677ff;
-  text-decoration: underline;
-}
-
-.portal-specialty-breadcrumb-separator {
-  color: #94a3b8;
-  user-select: none;
-}
-
-.portal-specialty-breadcrumb-current {
-  color: #183153;
-  font-weight: 600;
 }
 
 /* Specialty Hero Card: 100% of .portal-container (1340px) */
@@ -3225,7 +3127,7 @@ body:has(.portal-landing-shell) {
 
 .portal-doc-modal-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   background: #f8fafc;
   padding: 16px;
@@ -3237,6 +3139,10 @@ body:has(.portal-landing-shell) {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+
+.portal-doc-metric-item:only-child {
+  grid-column: 1 / -1;
 }
 
 .portal-metric-icon {

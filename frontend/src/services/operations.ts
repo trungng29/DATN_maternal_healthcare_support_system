@@ -152,35 +152,46 @@ export interface ReceptionAppointment {
   pricing?: { serviceName?: string; price?: number };
   [key: string]: unknown;
 }
+interface ReceptionAppointmentFilters {
+  from?: string;
+  to?: string;
+  status?: string;
+  limit?: number;
+  code?: string;
+  appointmentCode?: string;
+}
+
 export async function listReceptionAppointments(
   request: Requester,
   patientId?: string,
-  filters: {
-    from?: string;
-    to?: string;
-    status?: string;
-    limit?: number;
-    code?: string;
-    appointmentCode?: string;
-  } = {},
+  filters: ReceptionAppointmentFilters = {},
 ): Promise<ReceptionAppointment[]> {
+  return (await listReceptionAppointmentPage(request, patientId, filters)).items;
+}
+
+export async function listReceptionAppointmentPage(
+  request: Requester,
+  patientId: string | undefined,
+  filters: ReceptionAppointmentFilters & { cursor?: string },
+) {
   const query = new URLSearchParams({ limit: String(filters.limit ?? 50) });
   if (patientId) query.set('patientId', patientId);
   if (filters.from) query.set('from', filters.from);
   if (filters.to) query.set('to', filters.to);
   if (filters.status) query.set('status', filters.status);
+  if (filters.cursor) query.set('cursor', filters.cursor);
   const code = filters.code || filters.appointmentCode;
   if (code) query.set('appointmentCode', code);
   const raw = await request<unknown>('/api/appointment/appointments?' + query);
   const value = raw as {
     items?: ReceptionAppointment[];
     data?: ReceptionAppointment[];
+    nextPageToken?: string | null;
   };
-  return Array.isArray(value.items)
-    ? value.items
-    : Array.isArray(value.data)
-      ? value.data
-      : [];
+  return {
+    items: Array.isArray(value.items) ? value.items : Array.isArray(value.data) ? value.data : [],
+    nextPageToken: value.nextPageToken,
+  };
 }
 export async function getReceptionPatient(
   request: Requester,
