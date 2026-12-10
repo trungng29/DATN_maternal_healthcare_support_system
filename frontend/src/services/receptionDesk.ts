@@ -2,6 +2,7 @@ import type { Requester } from './catalog';
 import { listClinicRooms, listDoctors, listSpecialties } from './doctor';
 import {
   admitReceptionCase,
+  listReceptionAppointmentPage,
   listReceptionAppointments,
   listReceptionInvoices,
   listReceptionQueueStages,
@@ -720,12 +721,19 @@ export async function fetchDayAppointments(
   cat: DeskCatalog,
   date: string,
 ) {
-  const raws = await listReceptionAppointments(request, undefined, {
+  const filters = {
     from: `${date}T00:00:00+07:00`,
-    to: `${date}T23:59:59+07:00`,
+    to: `${date}T23:59:59.999+07:00`,
     limit: 100,
-  });
-  const rows = await enrich(request, cat, raws);
+  };
+  const appointments: ReceptionAppointment[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listReceptionAppointmentPage(request, undefined, { ...filters, cursor });
+    appointments.push(...page.items);
+    cursor = page.nextPageToken ?? undefined;
+  } while (cursor);
+  const rows = await enrich(request, cat, appointments);
   const patients: PatientMap = {};
   await Promise.all(
     [...new Set(rows.map((r) => r.patientId))].map(async (id) => {

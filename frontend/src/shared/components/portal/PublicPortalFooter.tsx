@@ -17,9 +17,7 @@ export function PublicPortalFooter({ onHomeClick }: { onHomeClick?: () => void }
         <div className="ta-footer__grid">
           <section className="ta-footer__brand">
             <AppLink className="ta-footer__brand-link" href="/" onClick={onHomeClick ? (event) => { event.preventDefault(); onHomeClick(); } : undefined}>
-              <span className="ta-footer__logo-frame">
-                <img src="/brand/logo-symbol-clean.png" alt="" />
-              </span>
+              <img className="ta-footer__logo" src="/brand/logo-symbol-white.png" width={128} height={128} alt="" />
               <span className="ta-footer__brand-typography">
                 <span className="ta-footer__brand-heading">
                   <strong>TÂM AN</strong><b>HOSPITAL</b>

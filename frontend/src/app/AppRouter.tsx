@@ -2,38 +2,32 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '../services/api';
 import { AuthSessionProvider, useAuthSession } from './AuthSessionProvider';
 import { navigate, usePathname } from './navigation';
-import { AuthPage } from '../shared/pages/AuthPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
-import { PatientHomePage } from '../modules/patient/pages/PatientHomePage';
 import { PortalLandingPage } from '../modules/patient/pages/PortalLandingPage';
-import { PatientProfilePage } from '../modules/patient/pages/PatientProfilePage';
-import { EmailVerificationPage } from '../modules/patient/components/EmailVerification';
-import { PatientBookingPage } from '../modules/patient/pages/PatientBookingPage';
-import { PatientServiceCatalogPage } from '../modules/patient/pages/PatientServiceCatalogPage';
-import {
-  AppointmentDetailPage,
-  PatientAppointmentsPage,
-} from '../modules/patient/pages/PatientAppointmentsPage';
-import { PatientAppointmentResultsPage } from '../modules/patient/pages/PatientAppointmentResultsPage';
-
-import { PatientNotificationsBillingPage } from '../modules/patient/pages/PatientNotificationsBillingPage';
-import { PatientServiceDetailPage } from '../modules/patient/pages/PatientServiceDetailPage';
-import { PatientDoctorCatalogPage } from '../modules/patient/pages/PatientDoctorCatalogPage';
-import { PatientSpecialtyDetailPage } from '../modules/patient/pages/PatientSpecialtyDetailPage';
-import { PatientPregnancyGuidePage } from '../modules/patient/pages/PatientPregnancyGuidePage';
 import type { Role } from '../shared/components/navigation/PatientSidebar';
 
-import AdminWorkspacePage from '../modules/admin/AdminWorkspacePage';
-import { DoctorWorkspacePage } from '../modules/doctor/pages/DoctorWorkspacePage';
-import { ReceptionistWorkspacePage } from '../modules/receptionist/pages/ReceptionistWorkspacePage';
-import { NurseWorkspacePage } from '../modules/nurse/pages/NurseWorkspacePage';
 import { VnpayReturnPage } from '../modules/receptionist/pages/VnpayReturnPage';
 
 import { ChatbotLauncher } from '../modules/patient/components/chatbot/ChatbotLauncher';
 
+const AuthPage = lazy(() => import('../shared/pages/AuthPage').then(module => ({ default: module.AuthPage })));
+const EmailVerificationPage = lazy(() => import('../modules/patient/components/EmailVerification').then(module => ({ default: module.EmailVerificationPage })));
+const AdminWorkspacePage = lazy(() => import('../modules/admin/AdminWorkspacePage'));
+const DoctorWorkspacePage = lazy(() => import('../modules/doctor/pages/DoctorWorkspacePage').then(module => ({ default: module.DoctorWorkspacePage })));
+const ReceptionistWorkspacePage = lazy(() => import('../modules/receptionist/pages/ReceptionistWorkspacePage').then(module => ({ default: module.ReceptionistWorkspacePage })));
+const NurseWorkspacePage = lazy(() => import('../modules/nurse/pages/NurseWorkspacePage').then(module => ({ default: module.NurseWorkspacePage })));
 const ClinicManagerWorkspacePage = lazy(() => import('../modules/clinic-manager/pages/ClinicManagerWorkspacePage').then(module => ({ default: module.ClinicManagerWorkspacePage })));
-const PatientMedicalRecordsPage = lazy(() => import('../modules/patient/pages/PatientMedicalRecordsPage').then(module => ({ default: module.PatientMedicalRecordsPage })));
-const PatientMedicationSchedulePage = lazy(() => import('../modules/patient/pages/PatientMedicationSchedulePage').then(module => ({ default: module.PatientMedicationSchedulePage })));
+const PatientPregnancyGuidePage = lazy(() => import('../modules/patient/pages/PatientPregnancyGuidePage').then(module => ({ default: module.PatientPregnancyGuidePage })));
+const PatientProfilePage = lazy(() => import('../modules/patient/pages/PatientProfilePage').then(module => ({ default: module.PatientProfilePage })));
+const PatientDoctorCatalogPage = lazy(() => import('../modules/patient/pages/PatientDoctorCatalogPage').then(module => ({ default: module.PatientDoctorCatalogPage })));
+const PatientSpecialtyDetailPage = lazy(() => import('../modules/patient/pages/PatientSpecialtyDetailPage').then(module => ({ default: module.PatientSpecialtyDetailPage })));
+const PatientServiceCatalogPage = lazy(() => import('../modules/patient/pages/PatientServiceCatalogPage').then(module => ({ default: module.PatientServiceCatalogPage })));
+const PatientServiceDetailPage = lazy(() => import('../modules/patient/pages/PatientServiceDetailPage').then(module => ({ default: module.PatientServiceDetailPage })));
+const PatientBookingPage = lazy(() => import('../modules/patient/pages/PatientBookingPage').then(module => ({ default: module.PatientBookingPage })));
+const AppointmentDetailPage = lazy(() => import('../modules/patient/pages/PatientAppointmentsPage').then(module => ({ default: module.AppointmentDetailPage })));
+const PatientAppointmentsPage = lazy(() => import('../modules/patient/pages/PatientAppointmentsPage').then(module => ({ default: module.PatientAppointmentsPage })));
+const PatientAppointmentResultsPage = lazy(() => import('../modules/patient/pages/PatientAppointmentResultsPage').then(module => ({ default: module.PatientAppointmentResultsPage })));
+const PatientNotificationsBillingPage = lazy(() => import('../modules/patient/pages/PatientNotificationsBillingPage').then(module => ({ default: module.PatientNotificationsBillingPage })));
 const PredictionDemoPage = import.meta.env.DEV && import.meta.env.VITE_PREDICTION_DEMO === 'true'
   ? lazy(() => import('../modules/doctor/pages/PredictionDemoPage').then(module => ({ default: module.PredictionDemoPage })))
   : null;
@@ -299,7 +293,7 @@ function Routes() {
       </Protected>
     );
   if (path === '/ho-so-kham' || path === '/lich-uong-thuoc')
-    return <Protected><PatientProfileRequired><Suspense fallback={<main className="app-loading" role="status">Đang mở hồ sơ sức khỏe…</main>}>{path === '/ho-so-kham' ? <PatientMedicalRecordsPage /> : <PatientMedicationSchedulePage />}</Suspense></PatientProfileRequired></Protected>;
+    return <Redirect to="/lich-hen" />;
   const serviceDetailMatch = rawPath.match(/^\/dich-vu\/([^/]+)$/i);
   if (serviceDetailMatch)
     return (
@@ -367,7 +361,9 @@ function Routes() {
 export function AppRouter() {
   return (
     <AuthSessionProvider>
-      <Routes />
+      <Suspense fallback={<main className="app-loading" role="status">Đang mở trang…</main>}>
+        <Routes />
+      </Suspense>
     </AuthSessionProvider>
   );
 }

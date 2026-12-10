@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
-import { ChatbotWidget } from './ChatbotWidget';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { useAuthSession } from '../../../../app/AuthSessionProvider';
 import '../../../../styles/portal-landing.css';
 import '../../../../styles/chatbot-launcher.css';
+
+const ChatbotWidget = lazy(() => import('./ChatbotWidget').then(module => ({ default: module.ChatbotWidget })));
 
 function ChatBubbleIcon() {
   return (
@@ -24,7 +25,8 @@ function ChatBubbleIcon() {
 export function ChatbotLauncher() {
   const { user, accessToken, refreshAccessToken } = useAuthSession();
   const [open, setOpen] = useState(false);
-  const toggle = useCallback(() => setOpen((prev) => !prev), []);
+  const [hasOpened, setHasOpened] = useState(false);
+  const show = () => { setHasOpened(true); setOpen(true); };
   const close = useCallback(() => {
     setOpen(false);
     requestAnimationFrame(() => document.getElementById('patient-chatbot-launcher-btn')?.focus());
@@ -40,7 +42,7 @@ export function ChatbotLauncher() {
           aria-label="Trợ lý ảo hỏi đáp nhanh"
           aria-expanded={open}
           aria-controls="chatbot-widget-dialog"
-          onClick={toggle}
+          onClick={show}
         >
           <span className="chatbot-icon-wrap" aria-hidden="true">
             <ChatBubbleIcon />
@@ -50,14 +52,18 @@ export function ChatbotLauncher() {
           </span>
         </button>
       )}
-      <ChatbotWidget
-        key={user?.userId ?? 'anonymous'}
-        open={open}
-        onClose={close}
-        userId={user?.userId ?? null}
-        accessToken={accessToken}
-        refreshAccessToken={refreshAccessToken}
-      />
+      {hasOpened && (
+        <Suspense fallback={<div className="patient-chatbot-circle-btn" role="status" aria-label="Đang mở trợ lý ảo"><ChatBubbleIcon /></div>}>
+          <ChatbotWidget
+            key={user?.userId ?? 'anonymous'}
+            open={open}
+            onClose={close}
+            userId={user?.userId ?? null}
+            accessToken={accessToken}
+            refreshAccessToken={refreshAccessToken}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

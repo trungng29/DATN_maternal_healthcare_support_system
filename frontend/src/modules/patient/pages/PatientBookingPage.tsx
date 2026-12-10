@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Building2,
   Calendar,
+  CalendarX,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -58,6 +59,17 @@ import {
 } from '../../../services/patient';
 import '../../../styles/patient-booking.css';
 import { ApiError } from '../../../services/api';
+import { toVietnamDateString } from '../utils/pregnancyHero';
+
+const BOOKING_NOTICE_HOURS = 4;
+const BOOKING_NOTICE_MS = BOOKING_NOTICE_HOURS * 60 * 60 * 1000;
+const VIETNAM_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function hasSlotCapacity(slot: BookableSlot): boolean {
+  return slot.isAvailable !== false && (slot.availableCapacity ?? 1) > 0;
+}
 
 function getServicePrice(svc?: CatalogService | null): number {
   if (!svc) return 0;
@@ -94,20 +106,16 @@ function formatPhoneNumber(phone?: string | null): string {
 
 function formatDateDisplay(isoDateString?: string): string {
   if (!isoDateString) return '';
-  const d = new Date(isoDateString);
-  if (isNaN(d.getTime())) return isoDateString;
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const year = d.getFullYear();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(isoDateString) ? isoDateString : toVietnamDateString(isoDateString);
+  if (!date) return isoDateString;
+  const [year, month, day] = date.split('-');
   return `${day}/${month}/${year}`;
 }
 
 /** Chỉ hiển thị giờ bắt đầu (VD: "07:30"), endAt vẫn gửi API nhưng không hiển thị */
 function formatTimeRange(startIso: string, _endIso: string): string {
-  const s = new Date(startIso);
-  const sH = String(s.getHours()).padStart(2, '0');
-  const sM = String(s.getMinutes()).padStart(2, '0');
-  return `${sH}:${sM}`;
+  const start = new Date(startIso);
+  return Number.isFinite(start.getTime()) ? VIETNAM_TIME.format(start) : '';
 }
 
 /** Map rank code → tên tiếng Việt ngắn gọn */
@@ -216,11 +224,11 @@ export function PatientBookingPage() {
   >(null);
   const [holdExpired, setHoldExpired] = useState(false);
 
-  const [selectedDate, setSelectedDate] = useState<string>(''); // YYYY-MM-DD
+  const [pickedDate, setPickedDate] = useState('');
+  const [bookingNow, setBookingNow] = useState(Date.now);
+  const [unavailableTodayFor, setUnavailableTodayFor] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<BookableSlot | null>(null);
-  const [availableSlots, setAvailableSlots] = useState<BookableSlot[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
-  const [slotsError, setSlotsError] = useState(false);
+  const [slotResult, setSlotResult] = useState<{ key: string; slots: BookableSlot[] | null } | null>(null);
   const [slotsRetry, setSlotsRetry] = useState(0);
 
   // Lựa chọn ở Bước 3: Hồ sơ bệnh nhân
@@ -501,76 +509,83 @@ export function PatientBookingPage() {
     return servicePrice + selectedDoctorSurcharge;
   }, [selectedService, selectedDoctorSurcharge]);
 
-  // Danh sách 14 ngày tới để chọn lịch
-  const dateOptions = useMemo(() => {
-    const list: Array<{ dateStr: string; dayName: string; formatted: string }> =
-      [];
-    const now = new Date();
-    // Bắt đầu từ ngày mai (đặt trước tối thiểu 1 ngày theo tiêu chuẩn bệnh viện)
-    for (let i = 1; i <= 14; i++) {
-      const d = new Date(now.getTime() + i * 86400000);
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      const dateStr = `${yyyy}-${mm}-${dd}`;
-      const dayName = i === 1 ? 'Ngày mai' : WEEKDAYS[d.getDay()];
-      list.push({
-        dateStr,
-        dayName,
-        formatted: `${dd}/${mm}`,
-      });
-    }
-    return list;
-  }, []);
-
-  // Tự động chọn ngày đầu tiên nếu chưa chọn
   useEffect(() => {
-    if (!selectedDate && dateOptions.length > 0) {
-      setSelectedDate(dateOptions[0].dateStr);
+    if (currentStep !== 2) return;
+    const refreshClock = () => setBookingNow(Date.now());
+    refreshClock();
+    const timer = window.setInterval(refreshClock, 15_000);
+    window.addEventListener('focus', refreshClock);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshClock);
+    };
+  }, [currentStep]);
+
+  const today = useMemo(() => toVietnamDateString(bookingNow), [bookingNow]);
+  const earliestStart = bookingNow + BOOKING_NOTICE_MS;
+  const earliestDate = useMemo(() => toVietnamDateString(earliestStart), [earliestStart]);
+  const dateOptions = useMemo(() => {
+    const vietnamMidnight = Date.parse(`${today}T00:00:00+07:00`);
+    return Array.from({ length: 15 }, (_, offset) => {
+      const dateStr = toVietnamDateString(vietnamMidnight + offset * 86400000);
+      const [, month, day] = dateStr.split('-');
+      return {
+        dateStr,
+        dayName: offset === 0 ? 'Hôm nay' : offset === 1 ? 'Ngày mai' : WEEKDAYS[new Date(dateStr).getUTCDay()],
+        formatted: `${day}/${month}`,
+      };
+    });
+  }, [today]);
+
+  const tomorrow = dateOptions[1].dateStr;
+  const requestedDoctorId = doctorMode === 'DOCTOR' ? selectedDoctorId || undefined : undefined;
+  const todayLookupKey = JSON.stringify([today, selectedServiceId, doctorMode, requestedDoctorId]);
+  const todayUnavailable = earliestDate !== today || unavailableTodayFor === todayLookupKey;
+  const selectedDate = dateOptions.some(day => day.dateStr === pickedDate) && !(pickedDate === today && todayUnavailable)
+    ? pickedDate
+    : todayUnavailable ? tomorrow : today;
+  const canLoadSlots = !loadingInitial && Boolean(selectedService) && (doctorMode !== 'DOCTOR' || Boolean(selectedDoctor));
+  const slotLookupKey = JSON.stringify([todayLookupKey, selectedDate, slotsRetry]);
+  const loadedSlots = canLoadSlots && slotResult?.key === slotLookupKey ? slotResult : null;
+  const loadingSlots = canLoadSlots && !loadedSlots;
+  const slotsError = loadedSlots?.slots === null;
+  const availableSlots = useMemo(() => (loadedSlots?.slots ?? []).filter(slot => (
+    Date.parse(slot.startAt) >= earliestStart && (selectedDate !== today || hasSlotCapacity(slot))
+  )), [loadedSlots, earliestStart, selectedDate, today]);
+
+  useEffect(() => {
+    if (selectedDate === today && loadedSlots?.slots && availableSlots.length === 0) {
+      setUnavailableTodayFor(todayLookupKey);
     }
-  }, [dateOptions, selectedDate]);
+  }, [availableSlots.length, loadedSlots, selectedDate, today, todayLookupKey]);
 
   // 5. Tải danh sách Slots khi chọn Dịch vụ, Bác sĩ/Chế độ và Ngày
   useEffect(() => {
-    if (
-      loadingInitial || !selectedService ||
-      !selectedDate ||
-      (doctorMode === 'DOCTOR' && !selectedDoctor)
-    ) {
-      setAvailableSlots([]);
-      setSelectedSlot(null);
-      setLoadingSlots(false);
-      setSlotsError(false);
-      return;
-    }
+    setSelectedSlot(null);
+    setHoldSecondsRemaining(null);
+    setHoldExpired(false);
+    setSlotResult(null);
+    if (!canLoadSlots) return;
 
     let active = true;
-    setLoadingSlots(true);
-    setSlotsError(false);
-    setSelectedSlot(null);
-
     const from = `${selectedDate}T00:00:00+07:00`;
-    const to = `${selectedDate}T23:59:59+07:00`;
+    const to = new Date(Date.parse(from) + 86400000).toISOString();
 
     listBookableSlots(auth.request, {
       serviceId: selectedServiceId,
       selectionMode: doctorMode,
       from,
       to,
-      requestedDoctorId:
-        doctorMode === 'DOCTOR' ? selectedDoctorId || undefined : undefined,
+      requestedDoctorId,
       requestedRankCode: doctorMode === 'RANK' ? 'BASIC' : undefined,
     })
       .then((slots) => {
         if (!active) return;
-        setAvailableSlots(slots || []);
-        setLoadingSlots(false);
+        setSlotResult({ key: slotLookupKey, slots });
       })
       .catch(() => {
         if (!active) return;
-        setAvailableSlots([]);
-        setSlotsError(true);
-        setLoadingSlots(false);
+        setSlotResult({ key: slotLookupKey, slots: null });
       });
 
     return () => {
@@ -578,14 +593,12 @@ export function PatientBookingPage() {
     };
   }, [
     auth.request,
-    loadingInitial,
-    selectedService,
-    selectedDoctor,
+    canLoadSlots,
     selectedServiceId,
     doctorMode,
-    selectedDoctorId,
+    requestedDoctorId,
     selectedDate,
-    slotsRetry,
+    slotLookupKey,
   ]);
 
   // Đếm ngược 5 phút (300 giây) khi chọn slot
@@ -612,20 +625,14 @@ export function PatientBookingPage() {
 
   // Phân chia khung giờ Sáng / Chiều
   const morningSlots = useMemo(() => {
-    return availableSlots.filter((slot) => {
-      const d = new Date(slot.startAt);
-      const hours = d.getHours();
-      return hours < 12;
-    });
+    return availableSlots.filter(slot => VIETNAM_TIME.format(new Date(slot.startAt)) < '12:00');
   }, [availableSlots]);
 
   const afternoonSlots = useMemo(() => {
-    return availableSlots.filter((slot) => {
-      const d = new Date(slot.startAt);
-      const hours = d.getHours();
-      return hours >= 12;
-    });
+    return availableSlots.filter(slot => VIETNAM_TIME.format(new Date(slot.startAt)) >= '12:00');
   }, [availableSlots]);
+
+  const selectedSlotTooSoon = selectedSlot !== null && Date.parse(selectedSlot.startAt) < earliestStart;
 
   const handleSelectSlot = (slot: BookableSlot) => {
     setSelectedSlot(slot);
@@ -760,6 +767,10 @@ export function PatientBookingPage() {
       );
       return;
     }
+    if (Date.parse(selectedSlot.startAt) < Date.now() + BOOKING_NOTICE_MS) {
+      setBookingNow(Date.now());
+      return;
+    }
     setSubmitError(null);
     setCurrentStep(3);
     scrollToTop();
@@ -873,11 +884,14 @@ export function PatientBookingPage() {
       setIsSubmitting(false);
     } catch (err: any) {
       setIsSubmitting(false);
-      if (err instanceof ApiError && ['SLOT_NOT_AVAILABLE', 'HOLD_EXPIRED'].includes(err.code || '')) {
+      if (err instanceof ApiError && ['SLOT_NOT_AVAILABLE', 'HOLD_EXPIRED', 'BOOKING_NOTICE_REQUIRED'].includes(err.code || '')) {
         setSelectedSlot(null); setHoldSecondsRemaining(null); setHoldExpired(false);
+        setBookingNow(Date.now());
         setSlotsRetry(value => value + 1);
         setCurrentStep(2);
-        setSubmitError('Khung giờ vừa chọn không còn khả dụng hoặc đã hết hạn. Vui lòng chọn lại giờ trống trước khi xác nhận.');
+        setSubmitError(err.code === 'BOOKING_NOTICE_REQUIRED'
+          ? 'Khung giờ này không còn đủ 4 giờ để đặt online. Vui lòng chọn một giờ khác.'
+          : 'Khung giờ vừa chọn không còn khả dụng hoặc đã hết hạn. Vui lòng chọn lại giờ trống trước khi xác nhận.');
         scrollToTop();
         return;
       }
@@ -1553,25 +1567,35 @@ export function PatientBookingPage() {
                       </div>
                     )}
 
-                    {/* 2. Chọn Ngày khám (14 ngày tới) */}
-                    <div className="pb-subheading-block">
+                    {/* 2. Chọn ngày khám */}
+                    <div className="pb-subheading-block pb-date-heading">
                       <h4 className="pb-subheading-text">
                         <Calendar size={18} color="#0b4f9c" />
                         Chọn ngày đến khám
                       </h4>
-                      <span style={{ fontSize: '13px', color: '#64748b' }}>
-                        14 ngày khả dụng tiếp theo
-                      </span>
+                      <span className="pb-date-horizon">Hôm nay và 14 ngày kế tiếp</span>
                     </div>
 
-                    <div className="pb-date-chips-wrap">
+                    <div className="pb-booking-callout pb-booking-callout--rule" id="pb-booking-rule">
+                      <Clock size={18} aria-hidden="true" />
+                      <div>
+                        <strong>Đặt online trước ít nhất {BOOKING_NOTICE_HOURS} giờ</strong>
+                        <span>Giờ hiển thị theo giờ Việt Nam.</span>
+                      </div>
+                    </div>
+
+                    <div className="pb-date-chips-wrap" role="group" aria-label="Ngày đến khám" aria-describedby="pb-booking-rule">
                       {dateOptions.map((item) => {
                         const isSelected = selectedDate === item.dateStr;
                         return (
-                          <div
+                          <button
                             key={item.dateStr}
+                            type="button"
                             className={`pb-date-chip ${isSelected ? 'is-active' : ''}`}
-                            onClick={() => setSelectedDate(item.dateStr)}
+                            disabled={item.dateStr === today && todayUnavailable}
+                            aria-describedby={item.dateStr === today && todayUnavailable ? 'pb-today-unavailable' : undefined}
+                            aria-pressed={isSelected}
+                            onClick={() => setPickedDate(item.dateStr)}
                           >
                             <span className="pb-date-chip-day">
                               {item.dayName}
@@ -1579,12 +1603,20 @@ export function PatientBookingPage() {
                             <span className="pb-date-chip-date">
                               {item.formatted}
                             </span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
 
-                    {/* 3. Khung giờ khám khả dụng */}
+                    <div role="status">
+                      {todayUnavailable && (
+                        <div className="pb-booking-callout pb-booking-callout--unavailable" id="pb-today-unavailable">
+                          <CalendarX size={18} aria-hidden="true" />
+                          <strong>Hôm nay không còn khung giờ đặt online</strong>
+                        </div>
+                      )}
+                    </div>
+
                     {/* 3. Khung giờ khám khả dụng */}
                     <div className="pb-slots-container">
                       <div
@@ -1649,16 +1681,14 @@ export function PatientBookingPage() {
                             <div style={{ marginBottom: '18px' }}>
                               <h5 className="pb-shift-header">
                                 <Sun size={15} color="#eab308" />
-                                Ca Sáng (07:30 - 11:30)
+                                Ca sáng
                               </h5>
                               <div className="pb-slots-grid">
                                 {morningSlots.map((slot, idx) => {
                                   const isSelected =
                                     selectedSlot?.startAt === slot.startAt &&
                                     selectedSlot?.endAt === slot.endAt;
-                                  const isAvailable =
-                                    (slot as any).isAvailable !== false &&
-                                    ((slot as any).availableCapacity ?? 1) > 0;
+                                  const isAvailable = hasSlotCapacity(slot);
                                   const timeLabel = formatTimeRange(
                                     slot.startAt,
                                     slot.endAt,
@@ -1694,16 +1724,14 @@ export function PatientBookingPage() {
                             <div style={{ marginBottom: '18px' }}>
                               <h5 className="pb-shift-header">
                                 <SunMedium size={15} color="#f97316" />
-                                Ca Chiều (13:30 - 17:30)
+                                Ca chiều
                               </h5>
                               <div className="pb-slots-grid">
                                 {afternoonSlots.map((slot, idx) => {
                                   const isSelected =
                                     selectedSlot?.startAt === slot.startAt &&
                                     selectedSlot?.endAt === slot.endAt;
-                                  const isAvailable =
-                                    (slot as any).isAvailable !== false &&
-                                    ((slot as any).availableCapacity ?? 1) > 0;
+                                  const isAvailable = hasSlotCapacity(slot);
                                   const timeLabel = formatTimeRange(
                                     slot.startAt,
                                     slot.endAt,
@@ -1876,6 +1904,12 @@ export function PatientBookingPage() {
                       </div>
                     )}
 
+                    {currentStep === 2 && selectedSlotTooSoon && (
+                      <p className="pb-booking-notice" role="status">
+                        Khung giờ đã chọn không còn đủ {BOOKING_NOTICE_HOURS} giờ để đặt online. Vui lòng chọn giờ khác.
+                      </p>
+                    )}
+
                     <div className="pb-summary-actions">
                       {currentStep === 1 && (
                         <button
@@ -1894,7 +1928,7 @@ export function PatientBookingPage() {
                             type="button"
                             className="pb-btn-primary"
                             onClick={handleNextToStep3}
-                            disabled={!selectedSlot || holdExpired}
+                            disabled={!selectedSlot || holdExpired || selectedSlotTooSoon}
                           >
                             Tiếp tục sang bước 3 <ArrowRight size={18} />
                           </button>

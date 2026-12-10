@@ -1,6 +1,7 @@
 import { useCatalogFallback } from '../../../shared/components/portal/catalogImages';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppLink } from '../../../app/navigation';
+import { PortalPagination } from '../../../shared/components/portal/PortalPagination';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
 import { ChatbotLauncher } from '../components/chatbot/ChatbotLauncher';
@@ -236,73 +237,7 @@ function CheckmarkIcon() {
   );
 }
 
-function ChevronLeftIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 16, height: 16 }}
-      aria-hidden="true"
-    >
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
-  );
-}
-
-function ChevronRightIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 16, height: 16 }}
-      aria-hidden="true"
-    >
-      <polyline points="9 18 15 12 9 6" />
-    </svg>
-  );
-}
-
 // Helper tính toán các nút trang
-function getPageNumbers(
-  currentPage: number,
-  totalPages: number,
-): (number | string)[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, '...', totalPages];
-  }
-  if (currentPage >= totalPages - 3) {
-    return [
-      1,
-      '...',
-      totalPages - 4,
-      totalPages - 3,
-      totalPages - 2,
-      totalPages - 1,
-      totalPages,
-    ];
-  }
-  return [
-    1,
-    '...',
-    currentPage - 1,
-    currentPage,
-    currentPage + 1,
-    '...',
-    totalPages,
-  ];
-}
-
 const PAGE_SIZE = 9;
 
 export function PatientServiceCatalogPage() {
@@ -636,10 +571,10 @@ export function PatientServiceCatalogPage() {
       <main className="psc-main">
         <div className="portal-container psc-container">
           {/* 1. BREADCRUMB & TIÊU ĐỀ TRANG */}
-          <nav className="psc-breadcrumb" aria-label="Breadcrumb">
+          <nav className="portal-breadcrumb" aria-label="Breadcrumb">
             <AppLink href="/">Trang chủ</AppLink>
-            <span>/</span>
-            <span className="psc-breadcrumb-current">Bảng giá dịch vụ</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Bảng giá dịch vụ</span>
           </nav>
 
           <div className="psc-hero-content">
@@ -1003,8 +938,8 @@ export function PatientServiceCatalogPage() {
                   Đội ngũ chuyên viên y tế sẵn sàng hướng dẫn chọn dịch vụ phù
                   hợp nhất với giai đoạn thai kỳ của bạn.
                 </p>
-                <a href="tel:19006868" className="psc-support-hotline-btn">
-                  <span>📞 1900 6868</span>
+                <a href="tel:+842439998888" className="psc-support-hotline-btn">
+                  <span>📞 (024) 3999 8888</span>
                 </a>
               </div>
             </aside>
@@ -1172,65 +1107,12 @@ export function PatientServiceCatalogPage() {
                   </div>
 
                   {/* PHÂN TRANG (PAGINATION) */}
-                  {totalPages > 1 && (
-                    <nav
-                      className="psc-pagination"
-                      aria-label="Phân trang dịch vụ"
-                    >
-                      <button
-                        type="button"
-                        className="psc-page-arrow"
-                        onClick={() => handlePageChange(currentPage - 1)}
-                        disabled={currentPage === 1}
-                        aria-label="Trang trước"
-                      >
-                        <ChevronLeftIcon />
-                        <span>Trước</span>
-                      </button>
-
-                      <div className="psc-page-numbers">
-                        {getPageNumbers(currentPage, totalPages).map(
-                          (p, idx) => {
-                            if (p === '...') {
-                              return (
-                                <span
-                                  key={`ellipsis-${idx}`}
-                                  className="psc-page-ellipsis"
-                                >
-                                  …
-                                </span>
-                              );
-                            }
-                            const pageNum = p as number;
-                            return (
-                              <button
-                                key={pageNum}
-                                type="button"
-                                className={`psc-page-num ${currentPage === pageNum ? 'active' : ''}`}
-                                onClick={() => handlePageChange(pageNum)}
-                                aria-current={
-                                  currentPage === pageNum ? 'page' : undefined
-                                }
-                              >
-                                {pageNum}
-                              </button>
-                            );
-                          },
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        className="psc-page-arrow"
-                        onClick={() => handlePageChange(currentPage + 1)}
-                        disabled={currentPage === totalPages}
-                        aria-label="Trang sau"
-                      >
-                        <span>Sau</span>
-                        <ChevronRightIcon />
-                      </button>
-                    </nav>
-                  )}
+                  <PortalPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={handlePageChange}
+                    label="Phân trang dịch vụ"
+                  />
                 </>
               )}
             </section>

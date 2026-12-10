@@ -3030,7 +3030,6 @@ body:has(.pregnancy-guide-page) { overflow-x: clip; overflow-y: visible; }
   gap: clamp(32px, 6vw, 96px); align-items: center;
   min-height: min(780px, 84svh); padding-block: clamp(36px, 6vw, 88px);
 }
-.pg-intro-label { margin: 0 0 20px; color: #41645c; font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .pg-intro-copy h1 { margin: 0; color: #193e45; font: 500 clamp(2.8rem, 4.8vw, 5.1rem)/1.08 Georgia, serif; letter-spacing: -.045em; }
 .pg-intro-copy h1 em { color: #537269; font-weight: inherit; }
 .pg-intro-lead { max-width: 47ch; margin: 24px 0; color: #405957; line-height: 1.65; font-size: clamp(1rem, 1.25vw, 1.15rem); }

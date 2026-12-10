@@ -1,0 +1,66 @@
+.portal-brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  font-family: 'Be Vietnam Pro', -apple-system, sans-serif;
+  line-height: 1.5;
+}
+
+.portal-brand-mark .portal-brand-symbol {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 56px;
+  object-fit: contain;
+}
+
+.portal-brand-mark .portal-brand-typography {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.portal-brand-mark .portal-brand-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.portal-brand-mark .brand-name-main {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--portal-navy, #0b4f9c);
+  line-height: 1;
+}
+
+.portal-brand-mark .brand-badge-sub {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--portal-amber, #e67e22);
+  letter-spacing: 0.08em;
+}
+
+.portal-brand-mark .portal-brand-slogan-text {
+  margin-top: 3px;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.portal-brand-mark .slogan-accent {
+  color: var(--portal-amber, #e67e22);
+  font-weight: 800;
+}
+
+@media (max-width: 768px) {
+  .portal-brand-mark { gap: 8px; }
+  .portal-brand-mark .portal-brand-symbol { height: 36px; max-width: 40px; }
+  .portal-brand-mark .brand-name-main { font-size: 22px; }
+  .portal-brand-mark .brand-badge-sub { font-size: 9px; }
+  .portal-brand-mark .portal-brand-slogan-text { font-size: 11px; white-space: normal; }
+}

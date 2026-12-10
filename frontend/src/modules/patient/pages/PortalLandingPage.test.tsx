@@ -71,27 +71,30 @@ beforeEach(() => {
 });
 
 describe('patient landing integration', () => {
-  it('waits for initial public data before starting the video document', async () => {
+  it('shows the hero before public data and updates each section without reloading the video', async () => {
     let finishDoctors!: (value: unknown) => void;
+    let finishSpecialties!: (value: unknown) => void;
     mocks.api.mockImplementation((path: string) =>
       path === '/api/doctors'
         ? new Promise((resolve) => { finishDoctors = resolve; })
-        : Promise.resolve({ data: [] }),
+        : new Promise((resolve) => { finishSpecialties = resolve; }),
     );
     const view = render(<PortalLandingPage />);
-    expect(screen.getByRole('status')).toHaveTextContent('Đang chuẩn bị nội dung');
-    expect(screen.queryByTitle('Cổng bệnh nhân Tâm An')).toBeNull();
-    await act(async () => { finishDoctors({ data: [] }); });
-
     const { frame, doc } = await mountDocument();
     const original = frame.srcdoc;
     const video = doc.querySelector('#hero video');
     expect(video).not.toBeNull();
     expect(screen.queryByText('Đang chuẩn bị nội dung chăm sóc cho bạn…')).toBeNull();
+    expect(doc.querySelector('#ag')).toHaveAttribute('aria-busy', 'true');
+    await act(async () => { finishSpecialties({ data: [{ slug: 'san-khoa', name: 'Sản khoa' }] }); });
+    expect(doc.querySelector('#ag h3')).toHaveTextContent('Sản khoa');
+    expect(doc.querySelector('.landing-doctor-fallback')).toHaveAttribute('aria-busy', 'true');
+    await act(async () => { finishDoctors({ data: [{ id: 'd1', fullName: 'Bác sĩ thử nghiệm' }] }); });
+    expect(doc.querySelector('.landing-doctor-fallback h3')).toHaveTextContent('Bác sĩ thử nghiệm');
     view.rerender(<PortalLandingPage />);
     expect(frame.srcdoc).toBe(original);
     expect(frame.contentDocument?.querySelector('#hero video')).toBe(video);
-    expect(mocks.api).toHaveBeenCalledTimes(4); // Includes the empty-specialties fallback.
+    expect(mocks.api.mock.calls.map(([path]) => path)).toEqual(['/api/doctors/specialties', '/api/doctors']);
   });
 
   it('shows the five visit steps and opens the pregnancy guide from the main navigation', async () => {
@@ -157,6 +160,9 @@ describe('patient landing integration', () => {
     fireEvent.click(doc.querySelector('#ag a')!);
     expect(mocks.navigate).toHaveBeenCalledWith('/chuyen-khoa/san-khoa');
     const footer = doc.querySelector<HTMLElement>('footer.ta-footer')!;
+    expect(doc.getElementById('faq')).toBeNull();
+    expect(doc.querySelector('main')?.lastElementChild?.id).toBe('bs');
+    expect(doc.querySelector('main')?.nextElementSibling).toBe(footer.parentElement);
     expect(footer).toHaveTextContent('Tiện ích Bệnh nhân');
     expect(footer).toHaveTextContent('Hỗ trợ & Khẩn cấp');
     fireEvent.click(within(footer).getByRole('link', { name: 'Bảng giá dịch vụ niêm yết' }));
@@ -199,17 +205,20 @@ describe('patient landing integration', () => {
   it('keeps the homepage available when public APIs fail and allows a retry', async () => {
     mocks.api.mockRejectedValue(new Error('Offline'));
     render(<PortalLandingPage />);
-    const frame = (await screen.findByTitle('Cổng bệnh nhân Tâm An')) as HTMLIFrameElement;
-    await waitFor(() => expect(frame.srcdoc).toContain('retry-public'));
-    const { doc } = await mountDocument();
-    expect(doc.querySelector('#retry-public')).not.toBeNull();
+    const { frame, doc } = await mountDocument();
+    const retry = await waitFor(() => {
+      const button = doc.querySelector('[data-landing-retry="doctors"]');
+      expect(button).not.toBeNull();
+      return button!;
+    });
     expect(doc.querySelector('#hero')).not.toBeNull();
-    mocks.api.mockResolvedValue({ data: [] });
+    mocks.api.mockResolvedValue({ data: [{ id: 'd1', fullName: 'Bác sĩ sau khi thử lại' }] });
     const before = mocks.api.mock.calls.length;
-    fireEvent.click(doc.querySelector('#retry-public')!);
-    await waitFor(() =>
-      expect(mocks.api.mock.calls.length).toBeGreaterThan(before),
-    );
+    const initialVideo = doc.querySelector('video');
+    fireEvent.click(retry);
+    await waitFor(() => expect(doc.querySelector('.landing-doctor-fallback h3')).toHaveTextContent('Bác sĩ sau khi thử lại'));
+    expect(mocks.api.mock.calls.slice(before).map(([path]) => path)).toEqual(['/api/doctors']);
+    expect(frame.contentDocument?.querySelector('video')).toBe(initialVideo);
   });
 
   it('cancels public requests when leaving the homepage', () => {

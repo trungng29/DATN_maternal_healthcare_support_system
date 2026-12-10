@@ -47,6 +47,7 @@ interface Props {
   catalog: DeskCatalog | null;
   request: Requester;
   initialPatient?: DeskPatient | null;
+  initialContext?: { date: string; room?: string };
   onCancel: () => void;
   onSubmit: (data: WalkInInput) => Promise<void>;
   onPatientUpdated?: (updated: DeskPatient) => void;
@@ -57,6 +58,7 @@ export function WalkInModal({
   catalog,
   request,
   initialPatient,
+  initialContext,
   onCancel,
   onSubmit,
   onPatientUpdated,
@@ -128,8 +130,9 @@ export function WalkInModal({
   useEffect(() => {
     if (open) {
       form.resetFields();
-      const today = dayjs();
-      setSelectedDate(today);
+      const initialDate = initialContext ? dayjs(initialContext.date) : dayjs();
+      setSelectedDate(initialDate);
+      setSelectedSlot('');
 
       if (initialPatient) {
         setPatientMode('existing');
@@ -152,27 +155,26 @@ export function WalkInModal({
       }
 
       // Xác định ca hiện tại và tự động chọn bác sĩ trực ca này
-      const initShift = getInitialShift();
+      const initShift = initialContext ? 'ALL' : getInitialShift();
+      const doctors = catalog?.doctors ?? [];
+      const defaultDoc = initialContext?.room
+        ? doctors.find((doctor) => doctor.roomCode === initialContext.room)
+        : doctors.find((doctor) => doctor.shiftType === initShift) ?? doctors[0];
       setSelectedShift(initShift);
-
-      const docsInShift = (catalog?.doctors || []).filter(
-        (d) => d.shiftType === initShift,
-      );
-      const defaultDoc = docsInShift[0] || catalog?.doctors?.[0];
+      setSelectedDoctorId(defaultDoc?.id ?? '');
 
       if (defaultDoc) {
         form.setFieldValue('doctorId', defaultDoc.id);
         form.setFieldValue('roomCode', defaultDoc.roomCode);
-        setSelectedDoctorId(defaultDoc.id);
       }
 
       if (catalog?.services?.[0]) {
         form.setFieldValue('serviceId', catalog.services[0].id);
       }
 
-      form.setFieldValue('date', today);
+      form.setFieldValue('date', initialDate);
     }
-  }, [open, catalog, form, initialPatient, request]);
+  }, [open, catalog, form, initialPatient, initialContext, request]);
 
   // Tải danh sách slot đã kín lịch khi đổi Ngày hoặc Bác sĩ
   useEffect(() => {

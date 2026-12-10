@@ -3,6 +3,14 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { AppRouter } from './AppRouter';
 import { navigate } from './navigation';
 
+vi.mock('../modules/patient/pages/PatientAppointmentsPage', () => ({
+  PatientAppointmentsPage: () => <h1>Lịch Hẹn Khám Của Tôi</h1>,
+}));
+
+vi.mock('../modules/receptionist/pages/ReceptionistWorkspacePage', () => ({
+  ReceptionistWorkspacePage: () => <h1>Bàn tiếp đón lễ tân</h1>,
+}));
+
 const patientSession = {
   accessToken: 'access',
   refreshToken: 'refresh',
@@ -42,12 +50,29 @@ beforeEach(() => {
 });
 
 describe('AppRouter patient flow', () => {
-  it.each(['/dat-lich', '/ho-so-kham', '/lich-uong-thuoc'])('requires patient login before opening %s', async (path) => {
+  it.each(['/dat-lich', '/lich-hen', '/ho-so-kham', '/lich-uong-thuoc'])('requires patient login before opening %s', async (path) => {
     window.history.replaceState({}, '', path);
     render(<AppRouter />);
 
     await waitFor(() => expect(window.location.pathname).toBe('/dang-nhap'));
     expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeTruthy();
+  });
+
+  it.each(['/ho-so-kham', '/lich-uong-thuoc'])('redirects a signed-in patient from %s to appointments', async (path) => {
+    window.localStorage.setItem('an-tam-auth-session', JSON.stringify(patientSession));
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const address = url instanceof Request ? url.url : String(url);
+      if (address.endsWith('/auth/me')) return Response.json({ user: patientSession.user });
+      if (address.endsWith('/api/patients/me')) return Response.json({ data: { id: 'patient-1' } });
+      if (address.endsWith('/unread-count')) return Response.json({ count: 0 });
+      return Response.json({ items: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    window.history.replaceState({}, '', path);
+    render(<AppRouter />);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/lich-hen'));
+    expect(await screen.findByRole('heading', { name: 'Lịch Hẹn Khám Của Tôi' })).toBeInTheDocument();
   });
 
   it('redirects /tong-quan to home', async () => {

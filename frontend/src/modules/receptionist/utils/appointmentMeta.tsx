@@ -43,6 +43,17 @@ export const channelText = (c: string) =>
   (c || '—');
 export const money = (v: number) => v.toLocaleString('vi-VN') + ' ₫';
 export const time = (iso?: string) => (iso ? dayjs(iso).format('HH:mm') : '—');
+export const clinicDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+const clinicTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+export const clinicTime = (timestamp: string | number) => {
+  const instant = typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp;
+  return Number.isFinite(instant) ? clinicTimeFormatter.format(instant) : '—';
+};
 export const dateTime = (iso?: string) =>
   iso ? dayjs(iso).format('DD/MM/YYYY HH:mm') : '—';
 export const age = (dob?: string) =>

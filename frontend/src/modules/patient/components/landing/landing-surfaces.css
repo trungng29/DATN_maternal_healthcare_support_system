@@ -1,11 +1,207 @@
 /* Quiet surfaces around the existing Tâm An homepage animations. */
-:root { --landing-paper:#fafaf7; --landing-line:#d7e3e2; }
-.landing-video-toggle { position:absolute; z-index:5; right:24px; bottom:24px; min-height:44px; padding:8px 14px; border:1px solid rgba(255,255,255,.85); border-radius:6px; color:#fff; background:#143d50; font:600 13px 'Be Vietnam Pro',sans-serif; cursor:pointer; }
-.landing-video-toggle:focus-visible { outline:3px solid #f5b66c; outline-offset:3px; }
-#about, #hk, #ts, #faq { background-color:#fafaf7 !important; }
-#spec, #fb { background-color:#f2f6f5 !important; }
-#dv { background-color:#eaf2f2 !important; }
-#why { background-color:#f7f5f0 !important; }
+:root { --landing-paper:#f8fafc; --landing-line:#d7e3e2; }
+
+#hero {
+  --hero-ink: #0e1e30;
+  --hero-blue: #07376e;
+  --hero-blue-dark: #05284f;
+  --hero-paper: #f6fafd;
+  --hero-gutter: max(20px, calc(112 * var(--u)));
+  --hero-control-inset: 24px;
+}
+
+.landing-hero-sizing { display: none; }
+
+.landing-hero-content {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--hero-gutter);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 44%;
+  color: var(--hero-ink);
+  pointer-events: none;
+}
+
+.landing-hero-heading {
+  font: 600 clamp(56px, 5.8vw, 108px) / 1.08 var(--f);
+  letter-spacing: -.055em;
+}
+
+.landing-hero-words {
+  display: inline-grid;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.landing-hero-words > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.landing-hero-words > span:first-child { visibility: visible; }
+.landing-hero-tagline { display: block; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero-words > span {
+    animation: landing-hero-word 7.2s ease-out infinite;
+  }
+
+  .landing-hero-words > span:nth-child(2) { animation-delay: -4.8s; }
+  .landing-hero-words > span:nth-child(3) { animation-delay: -2.4s; }
+}
+
+@keyframes landing-hero-word {
+  0% { visibility: visible; transform: translateY(.065em); }
+  5% { transform: none; }
+  33.333333%, 100% { visibility: hidden; transform: none; }
+}
+
+.landing-hero-copy {
+  max-width: 38ch;
+  margin-block-start: clamp(16px, 1.7vw, 24px);
+  font-size: clamp(16px, 1.24vw, 18px);
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.landing-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: clamp(18px, 2vw, 28px);
+}
+
+.landing-hero-action,
+.landing-video-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--hero-blue);
+  border-radius: 8px;
+  background: var(--hero-paper);
+  color: var(--hero-blue);
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.landing-hero-action {
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: clamp(14px, 1.4vw, 20px);
+  font: 600 15px / 1.3 var(--f);
+  pointer-events: auto;
+}
+
+.landing-hero-action--primary {
+  background: var(--hero-blue);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .landing-hero-action:hover,
+  .landing-video-toggle:hover { background: #eaf4ff; }
+
+  .landing-hero-action--primary:hover {
+    border-color: var(--hero-blue-dark);
+    background: var(--hero-blue-dark);
+  }
+}
+
+.landing-hero-action:active,
+.landing-video-toggle:active { background: #dfeaf3; }
+
+.landing-hero-action--primary:active {
+  border-color: var(--hero-ink);
+  background: var(--hero-ink);
+}
+
+.landing-hero-action:focus-visible,
+.landing-video-toggle:focus-visible {
+  outline: 2px solid var(--hero-blue);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.landing-hero-action svg,
+.landing-video-toggle svg { width: 18px; height: 18px; flex: none; }
+
+.landing-video-toggle {
+  position: absolute;
+  z-index: 3;
+  inset-inline-end: var(--hero-control-inset);
+  inset-block-end: var(--hero-control-inset);
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.landing-video-toggle[data-paused="true"] .landing-video-pause,
+.landing-video-toggle[data-paused="false"] .landing-video-play { display: none; }
+
+@media (max-width: 1024px) {
+  .landing-hero-heading {
+    position: relative;
+    --hero-text-wash: 20%;
+    --hero-wash-content: "";
+  }
+
+  .landing-hero-heading::before,
+  .landing-hero-copy::before {
+    content: var(--hero-wash-content, none);
+    position: absolute;
+    z-index: -1;
+    inset: -28px -38px -28px calc(-1 * var(--hero-gutter));
+    background: rgb(250 243 228 / var(--hero-text-wash));
+    mask-image:
+      linear-gradient(to right, #000 calc(100% - 34px), transparent),
+      linear-gradient(to bottom, transparent, #000 24px calc(100% - 24px), transparent);
+    mask-composite: intersect;
+  }
+}
+
+@media (max-width: 760px) {
+  #hero { --hero-control-inset: 16px; }
+  .landing-hero-sizing { display: block; visibility: hidden; }
+
+  .landing-hero-content {
+    inset-block-end: var(--hero-control-inset);
+    inset-inline-end: var(--hero-gutter);
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .landing-hero-heading { font-size: clamp(34px, 10.6vw, 48px); }
+
+  .landing-hero-copy {
+    position: relative;
+    --hero-text-wash: 48%;
+    --hero-wash-content: "";
+    margin-block-start: 12px;
+    line-height: 1.5;
+  }
+
+  .landing-hero-actions {
+    max-width: calc(100vw - var(--hero-gutter) - var(--hero-control-inset) - 52px);
+    margin-block-start: 16px;
+  }
+
+  .landing-hero-action {
+    min-height: 44px;
+    padding-inline: 11px;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .landing-hero-action svg { width: 16px; height: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-action, .landing-video-toggle { transition: none; }
+}
+
 #about, #spec, #dv, #hk, #bs, #why, #ts, #fb, #faq { border-top:1px solid var(--landing-line) !important; }
 .patient-summary { background:#fff !important; border:1px solid #ccdeda !important; border-radius:16px !important; box-shadow:0 8px 24px rgb(25 54 57 / 5%) !important; }
 .patient-summary::before { background:#bc7b42 !important; }
@@ -91,7 +287,7 @@
   background: #fff !important;
   color: #145d83;
   border: 2px solid #145d83 !important;
-  box-shadow: 0 0 0 8px #fafaf7 !important;
+  box-shadow: 0 0 0 8px var(--landing-paper) !important;
   font-size: 16px !important;
   font-weight: 700 !important;
   transition: background 0.25s, color 0.25s;
@@ -157,12 +353,6 @@
   #hk .st .p { max-width: none; margin: 0 !important; }
 }
 
-/* Reduce excess vertical whitespace around the five-step section. */
-#hk {
-  padding-top: 40px !important;
-  padding-bottom: 40px !important;
-}
-
 #hk .sec0 {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
@@ -170,24 +360,15 @@
 }
 
 @media (max-width: 900px) {
-  #hk {
-    padding-top: 32px !important;
-    padding-bottom: 32px !important;
-  }
-
   #hk .sec0 { margin-bottom: 24px !important; }
 }
-
-/* Keep the timeline and specialties visually distinct after reordering. */
-#hk { background: #eaf2f6 !important; }
-#spec { background: #fafaf7 !important; }
 
 /* Let the section background span the page; constrain only its content. */
 #hk {
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
-  padding: 40px 0 !important;
+  padding-inline: 0 !important;
   box-sizing: border-box;
   border: 0 !important;
   border-radius: 0 !important;
@@ -207,19 +388,15 @@
 #hk .steps::before { background: #dce6eb !important; }
 
 @media (max-width: 900px) {
-  #hk {
-    padding: 28px 0 !important;
-  }
-
   #hk .sec0,
   #hk .steps {
     width: calc(100% - 24px) !important;
   }
 }
 
-/* Use one warm ivory surface across the homepage sections. */
+/* Use the public portal background across the homepage sections. */
 #about, #spec, #dv, #hk, #bs, #why, #ts, #fb, #faq {
-  background: #fafaf7 !important;
+  background: var(--landing-paper) !important;
   border-top: 0 !important;
 }
 
@@ -305,24 +482,43 @@
   margin-top: 0 !important;
 }
 
-/* Keep specialty copy directly over its cover image, without a text panel. */
+/* Fade the image behind the copy, following the caption as it wraps. */
 #spec .ag-t {
   padding: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
+  border-image: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(18 39 59 / 82%) 56px,
+    rgb(18 39 59 / 94%)
+  ) fill 0 / 0 / 56px 64px 40px;
 }
 
 #spec .ag-t h3 {
-  color: #0b2543 !important;
-  -webkit-text-stroke: 0.65px #fafaf7;
-  paint-order: stroke fill;
+  color: #fff !important;
 }
 #spec .ag-t small {
-  color: #263b50 !important;
-  font-weight: 600 !important;
-  -webkit-text-stroke: 0.35px #fafaf7;
-  paint-order: stroke fill;
+  color: #f2f6fa !important;
+  font-weight: 500 !important;
   opacity: 1 !important;
+}
+
+#spec .ag-t .live-link {
+  background: #fff !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+#spec .ag-t .live-link:hover {
+  background: #eaf4ff !important;
+  color: #07376e !important;
+  transform: none !important;
+}
+
+#spec .ag-t .live-link:focus-visible {
+  outline: 2px solid #07376e;
+  outline-offset: -4px;
 }
 
 #spec .ag-t,
@@ -343,6 +539,7 @@
   width: min(calc(100% - 48px), 1280px) !important;
   max-width: none !important;
   height: clamp(380px, 44vw, 608px) !important;
+  margin-block-start: clamp(24px, 2.05vw, 32px);
 }
 
 #bs .dwrap {
@@ -396,5 +593,118 @@
 #spec .h .alt,
 #bs .h .alt {
   font-weight: inherit !important;
+}
+
+main {
+  --landing-section-gap: clamp(48px, calc(5.1vw + 8px), 80px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--landing-section-gap);
+  padding-block-end: var(--landing-section-gap);
+  background: var(--landing-paper);
+}
+
+main > #patient-summary:empty { display: none; }
+
+main > :is(#about, #hk, #spec, #bs) {
+  padding-block: 0 !important;
+  border-block: 0 !important;
+}
+
+/* Keep the animated line margins from collapsing into the section gap. */
+#hk .sec0 > .h, #spec > .h, #bs > .h { display: flow-root; }
+
+#about > .orn {
+  width: min(calc(100% - 40px), 30rem);
+  margin-block-end: clamp(32px, 3.4vw, 54px);
+}
+
+/* The homepage uses a wider footer grid inside its landing iframe. */
+#lienhe > .ta-footer {
+  --footer-column-gap: clamp(20px, 3vw, 48px);
+  padding: clamp(32px, 4vw, 58px) clamp(20px, 5vw, 64px) 22px;
+  font-family: var(--f);
+}
+
+#lienhe > .ta-footer .ta-footer__inner {
+  max-width: 1280px;
+}
+
+#lienhe > .ta-footer .ta-footer__grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .88fr) minmax(0, 1.12fr);
+  gap: var(--footer-column-gap);
+}
+
+#lienhe > .ta-footer .ta-footer__grid > section + section {
+  padding-inline-start: var(--footer-column-gap);
+  border-inline-start: 1px solid rgb(250 243 228 / 14%);
+}
+
+#lienhe > .ta-footer :is(.ta-footer__desc, .ta-footer__links a, .ta-footer__contact) {
+  color: #e7ddd0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+#lienhe > .ta-footer .ta-footer__brand-typography small {
+  white-space: normal;
+  line-height: 1.45;
+}
+
+#lienhe > .ta-footer .ta-footer__contact {
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+
+#lienhe > .ta-footer .ta-footer__contact small {
+  color: #c9beb0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+#lienhe > .ta-footer .ta-footer__bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  margin-top: clamp(26px, 3vw, 42px);
+  color: #c9beb0;
+}
+
+#lienhe > .ta-footer .ta-footer__legal {
+  justify-content: flex-end;
+  gap: 8px 20px;
+}
+
+@media (max-width: 991px) {
+  #lienhe > .ta-footer .ta-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 28px;
+  }
+
+  #lienhe > .ta-footer .ta-footer__brand + section {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  #lienhe > .ta-footer .ta-footer__bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #lienhe > .ta-footer .ta-footer__legal {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  #lienhe > .ta-footer .ta-footer__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  #lienhe > .ta-footer .ta-footer__grid > section + section {
+    padding: 20px 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid rgb(250 243 228 / 14%);
+  }
 }
 

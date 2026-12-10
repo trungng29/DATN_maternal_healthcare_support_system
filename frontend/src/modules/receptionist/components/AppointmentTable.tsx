@@ -1,6 +1,7 @@
 import { Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
+import type { ReactNode } from 'react';
 import {
   amountTotalOf,
   paymentStatusOf,
@@ -9,12 +10,12 @@ import {
 } from '../../../services/receptionDesk';
 import {
   channelText,
-  dateTime,
+  clinicDate,
+  clinicTime,
   money,
   payMeta,
   sourceMeta,
   statusMeta,
-  time,
 } from '../utils/appointmentMeta';
 
 interface Props {
@@ -24,6 +25,8 @@ interface Props {
   descend?: boolean;
   hidePatientCols?: boolean;
   compact?: boolean;
+  hideRoom?: boolean;
+  emptyText?: ReactNode;
   onOpen: (a: DeskAppointment) => void;
   onOpenPatient?: (a: DeskAppointment) => void;
   onCheckIn?: (a: DeskAppointment) => void;
@@ -36,18 +39,20 @@ export function AppointmentTable({
   descend,
   hidePatientCols,
   compact,
+  hideRoom,
+  emptyText = 'Không có lịch nào',
   onOpen,
   onOpenPatient,
   onCheckIn: _onCheckIn,
 }: Props) {
-  const today = dayjs().format('YYYY-MM-DD');
+  const today = clinicDate.format(Date.now());
 
   // Khung giờ hiển thị kèm Ngày khám ngay bên dưới
   const renderTimeAndDate = (_: unknown, a: DeskAppointment) => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ fontWeight: 600, fontSize: 13, color: '#111827' }}>
-          {time(a.startAt)} – {time(a.endAt)}
+          {clinicTime(a.startAt)} – {clinicTime(a.endAt)}
         </span>
         <span style={{ fontSize: 12, color: '#6b7280' }}>
           {a.date ? dayjs(a.date).format('DD/MM/YYYY') : '—'}
@@ -298,12 +303,12 @@ export function AppointmentTable({
       ),
     },
     {
-      title: 'Phòng & Bác sĩ',
+      title: hideRoom ? 'Bác sĩ' : 'Phòng & Bác sĩ',
       width: 185,
       render: (_, a) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            {a.roomCode ? (
+            {!hideRoom && a.roomCode ? (
               <Tag
                 color="blue"
                 style={{
@@ -334,11 +339,6 @@ export function AppointmentTable({
       title: 'Trạng thái',
       dataIndex: 'status',
       width: 120,
-      filters: Object.entries(statusMeta).map(([value, m]) => ({
-        text: m.label,
-        value,
-      })),
-      onFilter: (v, a) => a.status === v,
       render: (v: DeskAppointment['status']) => (
         <Tag
           color={statusMeta[v]?.color}
@@ -407,7 +407,7 @@ export function AppointmentTable({
           background: a.date === today && descend ? '#F3F9FF' : undefined,
         },
       })}
-      locale={{ emptyText: 'Không có lịch nào' }}
+      locale={{ emptyText }}
     />
   );
 }

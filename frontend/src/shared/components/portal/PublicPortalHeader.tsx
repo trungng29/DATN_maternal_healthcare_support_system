@@ -3,6 +3,7 @@ import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { AppLink, navigate } from '../../../app/navigation';
 import { UserChip } from '../navigation/UserChip';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { PortalBrand } from './PortalBrand';
 import {
   fetchSpecialties,
   type SpecialtyItem,
@@ -185,21 +186,7 @@ export function PublicPortalHeader({ specialties: suppliedSpecialties, onHomeCli
             aria-label="Bệnh viện Phụ sản Tâm An — Về trang chủ"
             onClick={handleNavigateHome}
           >
-            <img
-              src="/brand/logo-symbol-clean.png"
-              alt="Bệnh viện Phụ sản Tâm An"
-              className="portal-brand-symbol"
-            />
-            <div className="portal-brand-typography">
-              <div className="portal-brand-heading">
-                <span className="brand-name-main">TÂM AN</span>
-                <span className="brand-badge-sub">HOSPITAL</span>
-              </div>
-              <span className="portal-brand-slogan-text">
-                Trọn vẹn yêu thương, vẹn toàn{' '}
-                <strong className="slogan-accent">yên tâm</strong>
-              </span>
-            </div>
+            <PortalBrand />
           </AppLink>
 
           {/* Cụm Action bên phải: Chưa đăng nhập -> Đăng nhập / Đăng ký; Đã đăng nhập -> UserChip */}

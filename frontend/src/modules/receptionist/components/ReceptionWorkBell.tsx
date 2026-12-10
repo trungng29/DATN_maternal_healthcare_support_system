@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellOutlined } from '@ant-design/icons';
-import { Badge, Button, Popover } from 'antd';
+import { Popover } from 'antd';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { subscribeToRealtimeStream } from '../../../services/realtimeStream';
+import { NotificationBellButton } from '../../../shared/components/notifications/NotificationBellButton';
 import { useReceptionCaseWork, type Item } from './ReceptionCaseWork';
 import '../../../styles/reception-work.css';
 
@@ -21,8 +21,21 @@ export function ReceptionWorkBell({ onOpenCase = () => undefined }: { onOpenCase
   }, [stream]);
   return <>
     <span className="reception-reviews-sr" aria-live="polite">{arrival > 0 ? 'Có thông tin tiếp nhận mới.' : ''}</span>
-    <Popover trigger="click" open={open} onOpenChange={setOpen} content={cases.panel} placement="bottomRight">
-      <Badge count={cases.unread} overflowCount={99}><Button key={arrival} className={arrival ? 'reception-review-arrival' : ''} aria-label={`Công việc tiếp nhận, ${cases.unread} chưa đọc`} icon={<BellOutlined />} /></Badge>
+    <Popover
+      trigger="click"
+      open={open}
+      onOpenChange={setOpen}
+      content={cases.panel}
+      placement="bottomRight"
+      align={{ overflow: { adjustX: true, adjustY: true, shiftX: true } }}
+    >
+      <NotificationBellButton
+        key={arrival}
+        unread={cases.unread}
+        hasArrival={arrival > 0}
+        aria-label={`Công việc tiếp nhận, ${cases.unread} chưa đọc`}
+        aria-expanded={open}
+      />
     </Popover>
   </>;
 }

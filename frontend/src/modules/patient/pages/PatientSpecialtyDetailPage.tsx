@@ -22,7 +22,6 @@ interface DoctorProfileData {
   professionalTitle?: string;
   biography?: string;
   practiceStartYear?: number;
-  languages?: string[];
   photoUrl?: string;
 }
 
@@ -268,25 +267,6 @@ function MapPinIcon() {
   );
 }
 
-function GlobeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 16, height: 16 }}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <line x1="2" y1="12" x2="22" y2="12" />
-      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-    </svg>
-  );
-}
-
 function EyeIcon() {
   return (
     <svg
@@ -370,17 +350,6 @@ function getDoctorRankLabel(rank?: string) {
     default:
       return null;
   }
-}
-
-function getDoctorLanguagesLabel(languages?: string[]) {
-  if (!languages || languages.length === 0) return 'Tiếng Việt';
-  const map: Record<string, string> = {
-    vi: 'Tiếng Việt',
-    en: 'Tiếng Anh',
-    fr: 'Tiếng Pháp',
-    zh: 'Tiếng Trung',
-  };
-  return languages.map((l) => map[l.toLowerCase()] || l).join(', ');
 }
 
 export function PatientSpecialtyDetailPage({
@@ -482,14 +451,10 @@ export function PatientSpecialtyDetailPage({
       <main className="portal-specialty-detail-main">
         <div className="portal-container">
           {/* Breadcrumb: [Trang chủ] / {displayName} */}
-          <nav aria-label="Breadcrumb" className="portal-specialty-breadcrumb">
-            <AppLink href="/" className="portal-specialty-breadcrumb-link">
-              Trang chủ
-            </AppLink>
-            <span className="portal-specialty-breadcrumb-separator">/</span>
-            <span className="portal-specialty-breadcrumb-current">
-              {displayName}
-            </span>
+          <nav aria-label="Breadcrumb" className="portal-breadcrumb">
+            <AppLink href="/">Trang chủ</AppLink>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{displayName}</span>
           </nav>
 
           {/* Tiêu đề Chuyên khoa (chỉ hiển thị tên chuyên khoa) */}
@@ -1005,7 +970,6 @@ export function PatientSpecialtyDetailPage({
                 </div>
               </div>
 
-              {/* Quick Specs Grid */}
               <div className="portal-doc-modal-grid">
                 {selectedDoctor.profile?.practiceStartYear && (
                   <div className="portal-doc-metric-item">
@@ -1049,20 +1013,6 @@ export function PatientSpecialtyDetailPage({
                             )
                             .join(', ')
                         : displayName}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="portal-doc-metric-item">
-                  <div className="portal-metric-icon">
-                    <GlobeIcon />
-                  </div>
-                  <div className="portal-metric-text">
-                    <span className="portal-metric-label">Ngôn ngữ tư vấn</span>
-                    <span className="portal-metric-val">
-                      {getDoctorLanguagesLabel(
-                        selectedDoctor.profile?.languages,
-                      )}
                     </span>
                   </div>
                 </div>

@@ -8,7 +8,10 @@ import { PublicPortalFooter } from '../../../shared/components/portal/PublicPort
 import { ChatbotLauncher } from '../components/chatbot/ChatbotLauncher';
 import {
   buildLandingDocument,
+  renderLandingDoctors,
+  renderLandingSpecialties,
   type LandingData,
+  type LandingResult,
 } from '../components/landing/document';
 
 const list = <T,>(raw: unknown): T[] => {
@@ -30,75 +33,82 @@ async function loadSpecialties(signal: AbortSignal) {
     await apiRequest('/specialties', { signal }),
   ).filter((s) => s.slug && s.name);
 }
-export function PortalLandingPage() {
-  const auth = useAuthSession();
-  const frame = useRef<HTMLIFrameElement>(null);
-  const shell = useRef<HTMLDivElement>(null);
-  const header = useRef<HTMLDivElement>(null);
-  const scrollCleanup = useRef<() => void>(() => {});
-  const savedScroll = useRef(0);
-  const [content, setContent] = useState<{
-    html: string;
-    data: LandingData;
-  } | null>(null);
-  const [summary, setSummary] = useState<Element | null>(null);
-  const [footer, setFooter] = useState<Element | null>(null);
+
+async function loadDoctors(signal: AbortSignal) {
+  return list<LandingData['doctors'][number]>(await apiRequest('/api/doctors', { signal }));
+}
+
+function useLandingData<T>(load: (signal: AbortSignal) => Promise<T[]>) {
+  const [result, setResult] = useState<LandingResult<T>>(undefined);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
-    Promise.allSettled([
-      loadSpecialties(controller.signal),
-      apiRequest('/api/catalog/services?limit=100', {
-        signal: controller.signal,
-      }),
-      apiRequest('/api/doctors', { signal: controller.signal }),
-    ])
-      .then(([specialties, services, doctors]) => {
-        if (!active) return;
-        const data: LandingData = {
-          specialties:
-            specialties.status === 'fulfilled' ? specialties.value : [],
-          services: services.status === 'fulfilled' ? list(services.value) : [],
-          doctors: doctors.status === 'fulfilled' ? list(doctors.value) : [],
-          errors: [],
-        };
-        if (specialties.status === 'rejected') data.errors.push('chuyên khoa');
-        if (services.status === 'rejected') data.errors.push('dịch vụ');
-        if (doctors.status === 'rejected') data.errors.push('bác sĩ');
-        savedScroll.current = window.scrollY;
-        setSummary(null);
-        setFooter(null);
-        setContent({ html: buildLandingDocument(data), data });
-      })
+    load(controller.signal)
+      .then((data) => { if (active) setResult(data); })
+      .catch(() => { if (active) setResult(null); })
       .finally(() => clearTimeout(timer));
     return () => {
       active = false;
       controller.abort();
       clearTimeout(timer);
     };
-  }, [revision]);
+  }, [load, revision]);
+
+  const retry = useCallback(() => {
+    setResult(undefined);
+    setRevision((value) => value + 1);
+  }, []);
+  return { result, retry };
+}
+
+export function PortalLandingPage() {
+  const auth = useAuthSession();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLDivElement>(null);
+  const scrollCleanup = useRef<() => void>(() => {});
+  const loadedDocument = useRef<Document | null>(null);
+  const [html] = useState(() => buildLandingDocument());
+  const [summary, setSummary] = useState<Element | null>(null);
+  const [footer, setFooter] = useState<Element | null>(null);
+  const { result: specialties, retry: retrySpecialties } = useLandingData(loadSpecialties);
+  const { result: doctors, retry: retryDoctors } = useLandingData(loadDoctors);
+
+  useEffect(() => {
+    if (summary) renderLandingSpecialties(summary.ownerDocument, specialties);
+  }, [summary, specialties]);
+  useEffect(() => {
+    if (summary) renderLandingDoctors(summary.ownerDocument, doctors);
+  }, [summary, doctors]);
+
   const loaded = useCallback(() => {
-    scrollCleanup.current();
     const doc = frame.current?.contentDocument;
     const frameWindow = frame.current?.contentWindow;
     const frameElement = frame.current;
     const shellElement = shell.current;
     const headerElement = header.current;
-    if (!doc || !frameWindow || !frameElement || !shellElement || !headerElement) return;
+    if (!doc?.getElementById('hero') || doc === loadedDocument.current || !frameWindow || !frameElement || !shellElement || !headerElement) return;
+    scrollCleanup.current();
+    loadedDocument.current = doc;
+
+    const syncFrameScroll = () => {
+      if (Math.abs(frameWindow.scrollY - window.scrollY) > 1) {
+        frameWindow.scrollTo({ top: window.scrollY, behavior: 'instant' });
+      }
+    };
 
     const syncLayout = () => {
       const headerHeight = headerElement.getBoundingClientRect().height;
+      frameElement.style.top = `${headerHeight}px`;
+      frameElement.style.height = `${Math.max(240, window.innerHeight - headerHeight)}px`;
       const documentHeight = Math.max(
         doc.documentElement.scrollHeight,
         doc.body?.scrollHeight ?? 0,
       );
-      frameElement.style.position = 'sticky';
-      frameElement.style.top = `${headerHeight}px`;
-      frameElement.style.height = `${Math.max(240, window.innerHeight - headerHeight)}px`;
       shellElement.style.minHeight = `${headerHeight + documentHeight}px`;
-      frameWindow.scrollTo({ top: window.scrollY, behavior: 'instant' });
+      syncFrameScroll();
     };
     const forwardWheel = (event: WheelEvent) => {
       event.preventDefault();
@@ -114,27 +124,34 @@ export function PortalLandingPage() {
     resizeObserver.observe(doc.documentElement);
     if (doc.body) resizeObserver.observe(doc.body);
     resizeObserver.observe(headerElement);
-    window.addEventListener('scroll', syncLayout, { passive: true });
+    window.addEventListener('scroll', syncFrameScroll, { passive: true });
     window.addEventListener('resize', syncLayout);
     doc.addEventListener('wheel', forwardWheel, { passive: false });
     frameWindow.addEventListener('scroll', syncOuterFromFrame, { passive: true });
     syncLayout();
-    if (savedScroll.current > 0) {
-      window.scrollTo({ top: savedScroll.current, behavior: 'instant' });
-      savedScroll.current = 0;
-    }
     setSummary(doc.getElementById('patient-summary'));
     setFooter(doc.getElementById('lienhe'));
     // Keep observers and cross-frame listeners scoped to this loaded document.
     scrollCleanup.current = () => {
       resizeObserver.disconnect();
-      window.removeEventListener('scroll', syncLayout);
+      window.removeEventListener('scroll', syncFrameScroll);
       window.removeEventListener('resize', syncLayout);
       doc.removeEventListener('wheel', forwardWheel);
       frameWindow.removeEventListener('scroll', syncOuterFromFrame);
     };
   }, []);
-  useEffect(() => () => scrollCleanup.current(), []);
+  const connectFrame = useCallback((element: HTMLIFrameElement | null) => {
+    if (!element) return;
+    frame.current = element;
+    element.addEventListener('landing:ready', loaded);
+    loaded();
+    return () => {
+      element.removeEventListener('landing:ready', loaded);
+      scrollCleanup.current();
+      loadedDocument.current = null;
+      frame.current = null;
+    };
+  }, [loaded]);
   const scrollHome = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -159,8 +176,10 @@ export function PortalLandingPage() {
     const click = (event: MouseEvent) => {
       const target = event.target as Element;
       if (!target?.closest) return;
-      if (target.closest('#retry-public')) {
-        setRevision((v) => v + 1);
+      const retry = target.closest<HTMLElement>('[data-landing-retry]')?.dataset.landingRetry;
+      if (retry === 'specialties' || retry === 'doctors') {
+        if (retry === 'specialties') retrySpecialties();
+        else retryDoctors();
         return;
       }
       const link = target.closest('a');
@@ -196,35 +215,19 @@ export function PortalLandingPage() {
       doc.removeEventListener('mousedown', notifyOutside, true);
       observer?.disconnect();
     };
-  }, [summary, auth.status]);
+  }, [summary, auth.status, retrySpecialties, retryDoctors]);
   return (
     <div className="portal-landing-shell" ref={shell}>
       <div className="portal-landing-header-anchor" ref={header}>
-        <PublicPortalHeader specialties={content?.data.specialties ?? null} onHomeClick={scrollHome} />
+        <PublicPortalHeader specialties={specialties === undefined ? null : specialties ?? []} onHomeClick={scrollHome} />
       </div>
-      {/* Start the video and animations only after the first data load. Replacing
-          an already-playing srcDoc would navigate the iframe and restart both. */}
-      {content ? (
-        <iframe
-          ref={frame}
-          title="Cổng bệnh nhân Tâm An"
-          srcDoc={content.html}
-          onLoad={loaded}
-          style={{
-            display: 'block',
-            width: '100%',
-            height: '100%',
-            minHeight: 0,
-            border: 0,
-            background: '#faf3e4',
-          }}
-        />
-      ) : (
-        <div className="portal-landing-loading" role="status">
-          <img src="/images/pregnancy-7089337.jpg" alt="" />
-          <span>Đang chuẩn bị nội dung chăm sóc cho bạn…</span>
-        </div>
-      )}
+      <iframe
+        ref={connectFrame}
+        className="portal-landing-frame"
+        title="Cổng bệnh nhân Tâm An"
+        srcDoc={html}
+        onLoad={loaded}
+      />
       {footer && createPortal(<PublicPortalFooter onHomeClick={scrollHome} />, footer)}
       <ChatbotLauncher />
     </div>

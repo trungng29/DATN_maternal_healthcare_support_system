@@ -9,6 +9,11 @@
   box-sizing: border-box;
 }
 
+.pap-page.pap-page--list {
+  padding: 24px 0 60px;
+  background: var(--portal-bg);
+}
+
 .pap-container {
   width: 100%;
   max-width: var(--portal-container-max, 1340px);
@@ -20,15 +25,15 @@
 .pap-header-section {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 24px;
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
 
 .pap-header-left {
-  flex: 1;
-  min-width: 280px;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .pap-breadcrumbs {
@@ -185,6 +190,7 @@
 
 /* 3. TABS NAVIGATION & SEARCH TOOLBAR */
 .pap-toolbar-card {
+  scroll-margin-top: 156px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 16px;

@@ -5,6 +5,10 @@ import surfaceStyles from './landing-surfaces.css?raw';
 import journeyStyles from './journey-ring.css?raw';
 import journeyScript from './journey-ring.js?raw';
 import footerStyles from '../../../../shared/components/portal/patient-footer.css?raw';
+import gsapUrl from 'gsap/dist/gsap.min.js?url&no-inline';
+import scrollTriggerUrl from 'gsap/dist/ScrollTrigger.min.js?url&no-inline';
+import splitTextUrl from 'gsap/dist/SplitText.min.js?url&no-inline';
+import drawSvgUrl from 'gsap/dist/DrawSVGPlugin.min.js?url&no-inline';
 
 // Free Unsplash images used only when an API record has no image of its own.
 // They depict care settings rather than purporting to be portraits of staff.
@@ -40,14 +44,6 @@ export interface LandingDoctor {
 }
 export interface LandingData {
   specialties: { code?: string; slug: string; name: string; description?: string | null }[];
-  services: {
-    id?: string;
-    slug?: string;
-    name?: string;
-    summary?: string;
-    thumbnailUrl?: string;
-    prices?: { amountMinor?: number; currency?: string; status?: string }[];
-  }[];
   doctors: LandingDoctor[];
   errors: string[];
 }
@@ -60,12 +56,170 @@ const esc = (s: unknown) =>
       ]!,
   );
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
-export function buildLandingDocument(data: LandingData) {
+
+// Pending sections have no data yet. A null result is a retryable failure.
+export type LandingResult<T> = T[] | undefined | null;
+
+export function renderLandingSpecialties(doc: Document, specialties: LandingResult<LandingData['specialties'][number]>) {
+  const gallery = doc.getElementById('ag')!;
+  const template = doc.querySelector<HTMLTemplateElement>('#landing-specialty-cards')!;
+  gallery.classList.toggle('landing-empty', !specialties?.length);
+  gallery.removeAttribute('data-enhanced');
+  gallery.setAttribute('aria-busy', String(specialties === undefined));
+  if (!specialties?.length) {
+    gallery.innerHTML = specialties === undefined
+      ? '<p role="status">Đang tải chuyên khoa…</p>'
+      : specialties === null
+        ? '<p role="status">Chưa tải được danh sách chuyên khoa. <button type="button" data-landing-retry="specialties">Thử lại</button></p>'
+        : '<p>Chưa có chuyên khoa để hiển thị. <a href="/bac-si">Xem danh bạ</a></p>';
+    return;
+  }
+
+  const cards = Array.from(template.content.children);
+  gallery.replaceChildren(...specialties.map((specialty, index) => {
+    const card = cards[index % cards.length].cloneNode(true) as HTMLElement;
+    card.querySelector('h3')!.textContent = specialty.name;
+    card.querySelector('small')!.textContent = specialty.description || 'Tìm hiểu chuyên khoa';
+    const media = card.querySelector<HTMLElement>('.ag-m')!;
+    const cover = specialtyImage(specialty.code) || '/images/pregnancy-7089337.jpg';
+    media.style.backgroundImage = `url("${cover}"), url("/images/pregnancy-7089337.jpg")`;
+    media.style.backgroundPosition = 'center';
+    media.style.backgroundSize = 'cover';
+    media.style.backgroundRepeat = 'no-repeat';
+    card.setAttribute('aria-label', specialty.name);
+    card.querySelector('.ag-t')!.insertAdjacentHTML(
+      'beforeend', `<a class="live-link" href="/chuyen-khoa/${encodeURIComponent(specialty.slug)}">Xem chuyên khoa →</a>`,
+    );
+    return card;
+  }));
+  doc.dispatchEvent(new Event('landing:specialties'));
+}
+
+export function renderLandingDoctors(doc: Document, doctors: LandingResult<LandingDoctor>) {
+  const row = doc.querySelector<HTMLElement>('#row')!;
+  const fallback = doc.querySelector<HTMLElement>('.landing-doctor-fallback')!;
+  row.hidden = !doctors?.length;
+  fallback.hidden = false;
+  fallback.setAttribute('aria-busy', String(doctors === undefined));
+  if (!doctors?.length) {
+    fallback.innerHTML = doctors === undefined
+      ? '<p role="status">Đang tải danh sách bác sĩ…</p>'
+      : doctors === null
+        ? '<p role="status">Chưa tải được danh sách bác sĩ. <button type="button" data-landing-retry="doctors">Thử lại</button></p>'
+        : '<p>Chưa có dữ liệu bác sĩ để hiển thị. <a href="/bac-si">Xem danh bạ</a></p>';
+    return;
+  }
+
+  const profiles = doctors.map((doctor) => ({
+    name: doctor.profile?.fullName || doctor.fullName || 'Bác sĩ',
+    photo: doctor.profile?.photoUrl || '',
+    y: doctor.profile?.practiceStartYear ? Math.max(0, new Date().getFullYear() - doctor.profile.practiceStartYear) : '',
+    e: doctor.profile?.professionalTitle || '',
+    b: doctor.profile?.biography || 'Thông tin đang được cập nhật.',
+    s: doctor.specialties?.map((specialty) => specialty.name) || [],
+    t: 'Xem khung giờ còn trống tại trang đặt lịch.',
+  }));
+  row.dataset.doctors = JSON.stringify(profiles.map((profile) => ({ ...profile, s: profile.s.map(esc), specialtyLabel: profile.s.join(', ') })));
+  fallback.innerHTML = profiles.map((profile) =>
+    `<article><h3>${esc(profile.name)}</h3><p>${esc(profile.s.join(', '))}</p><a href="/dat-lich">Đặt lịch khám →</a></article>`,
+  ).join('');
+  doc.dispatchEvent(new Event('landing:doctors'));
+}
+
+function refineHero(doc: Document) {
+  const hero = doc.querySelector('#hero .vp')!;
+  const video = hero.querySelector('video')!;
+  // Pexels / MART PRODUCTION, video 7089369 (illustrative stock footage).
+  video.innerHTML = '<source src="/videos/patient-home-pexels-7089369.mp4" type="video/mp4">';
+  video.preload = 'metadata';
+
+  const heading = hero.querySelector('h1')!;
+  const actions = hero.querySelector('.vr')!;
+  const intro = actions.querySelector('p')!;
+  const booking = actions.querySelector('#vas')!;
+  booking.setAttribute('href', '/dat-lich');
+  booking.lastChild!.textContent = 'Đặt lịch khám';
+
+  // On mobile, the original text and CTA wrapping determines the automatic
+  // banner height. Keep that intrinsic sizing so the video has the same crop.
+  const sizing = doc.createElement('div');
+  sizing.className = 'landing-hero-sizing';
+  sizing.setAttribute('inert', '');
+  sizing.setAttribute('aria-hidden', 'true');
+  const sizingActions = actions.cloneNode(true) as HTMLElement;
+  sizingActions.querySelectorAll('a').forEach((link) => {
+    link.removeAttribute('href');
+    link.removeAttribute('id');
+  });
+  sizing.innerHTML = '<div class="vh"><div class="vl1"></div><div>tận tâm</div></div>';
+  sizing.append(sizingActions);
+
+  const content = doc.createElement('div');
+  content.className = 'landing-hero-content';
+  heading.className = 'landing-hero-heading';
+  heading.innerHTML = `
+    <span class="landing-hero-words">
+      <span>Khám</span><span>Tư vấn</span><span>Chăm sóc</span>
+    </span>
+    <span class="landing-hero-tagline">tận tâm</span>`;
+  intro.className = 'landing-hero-copy';
+  intro.querySelector('br')?.replaceWith(' ');
+  actions.className = 'landing-hero-actions';
+  actions.querySelectorAll('a').forEach((link) => {
+    link.className = 'landing-hero-action';
+    link.querySelector('svg')?.setAttribute('aria-hidden', 'true');
+  });
+  booking.classList.add('landing-hero-action--primary');
+  hero.append(sizing, content);
+  content.append(heading, intro, actions);
+
+  // Put playback after the CTAs in keyboard order.
+  hero.insertAdjacentHTML('beforeend', `
+    <button class="landing-video-toggle" type="button" aria-label="Phát video" data-paused="true">
+      <svg aria-hidden="true" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path class="landing-video-play" d="M8 5.5 16.5 11 8 16.5Z"/>
+        <path class="landing-video-pause" d="M8 5.5v11m6-11v11"/>
+      </svg>
+    </button>`);
+  const videoControls = doc.createElement('script');
+  videoControls.textContent = `(function () {
+    const video = document.querySelector('#hero video');
+    const toggle = document.querySelector('.landing-video-toggle');
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      video.removeAttribute('autoplay');
+      video.pause();
+    }
+    function sync() {
+      toggle.dataset.paused = String(video.paused);
+      toggle.setAttribute('aria-label', video.paused ? 'Phát video' : 'Tạm dừng video');
+    }
+    video.addEventListener('play', sync);
+    video.addEventListener('pause', sync);
+    toggle.addEventListener('click', function () {
+      if (video.paused) video.play().catch(sync);
+      else video.pause();
+    });
+    sync();
+  })();`;
+  doc.body.append(videoControls);
+}
+
+export function buildLandingDocument(data?: LandingData) {
   const doc = new DOMParser().parseFromString(template, 'text/html');
+  doc.documentElement.setAttribute('data-ready', '');
+  doc.documentElement.setAttribute('data-animation-fallback', '');
+  doc.querySelectorAll('script[src]').forEach((script) => script.remove());
+  // Keep the shared font, with a visible fallback while its stylesheet loads.
+  const fonts = doc.querySelector('link[rel="stylesheet"]');
+  fonts?.setAttribute('media', 'print');
+  fonts?.setAttribute('onload', "this.media='all'");
   const style = doc.createElement('style');
   // The landing iframe scales its root font with viewport width; the shared
   // footer must instead use the same root size as the surrounding application.
-  const footerRem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const portalStyle = getComputedStyle(document.documentElement);
+  const footerRem = Number.parseFloat(portalStyle.fontSize) || 16;
+  const portalBackground = portalStyle.getPropertyValue('--portal-bg').trim();
+  if (portalBackground) doc.documentElement.style.setProperty('--landing-paper', portalBackground);
   const landingFooterStyles = footerStyles.replace(
     /(-?(?:\d+(?:\.\d+)?|\.\d+))rem\b/g,
     (_, value: string) => `${Number(value) * footerRem}px`,
@@ -76,7 +230,7 @@ export function buildLandingDocument(data: LandingData) {
     journeyStyles,
     landingFooterStyles,
     'html,body{scrollbar-width:none;-ms-overflow-style:none}::-webkit-scrollbar{display:none}',
-    'main>section:not(#hero)>:not(.orn){width:min(calc(100% - 40px),1340px);max-width:1340px;margin-left:auto!important;margin-right:auto!important}#lienhe>.ta-footer .ta-footer__inner{width:min(calc(100% - 40px),1340px);max-width:1340px}',
+    'main>section:not(#hero)>:not(.orn){width:min(calc(100% - 40px),1340px);max-width:1340px;margin-left:auto!important;margin-right:auto!important}',
     '#about .about-intro{width:min(calc(100% - 40px),1100px);max-width:1100px;margin:0 auto 2rem;text-align:left}#about .about-intro .abh{text-transform:none;font-size:46px;line-height:1.15;margin:0 0 1rem;max-width:none}#about .about-content-stack{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,4rem);width:min(calc(100% - 40px),1340px);max-width:1340px;margin:0 auto}#about .avis{width:100%;margin:0;padding-bottom:2rem}#about .am{aspect-ratio:5/4}#about .about-copy{min-width:0}#about .about-copy .p{width:100%;max-width:none!important;margin:0 0 1rem!important;font-size:clamp(1rem,1.15vw,1.2rem);line-height:1.65;color:#475569!important}#about>.atx{width:min(calc(100% - 40px),1340px);max-width:1340px;margin:2rem auto 0}#about>.atx .ag4{margin-top:0}#about .ac p{font-size:16px!important;color:#475569!important;line-height:1.6!important}@media(max-width:900px){#about .about-content-stack{grid-template-columns:minmax(0,1fr)}#about .avis{width:min(100%,700px);margin-inline:auto}#about .about-intro{width:min(calc(100% - 40px),800px)}}',
   ].join('\n');
   doc.head.append(style);
@@ -112,16 +266,7 @@ export function buildLandingDocument(data: LandingData) {
     aboutLayout.replaceWith(intro, contentStack);
     contentStack.after(aboutText);
   }
-  const heroVideo = doc.querySelector<HTMLVideoElement>('#hero .vv');
-  if (heroVideo) {
-    // Pexels / MART PRODUCTION, video 7089369 (illustrative stock footage).
-    heroVideo.innerHTML = '<source src="/videos/patient-home-pexels-7089369.mp4" type="video/mp4">';
-    heroVideo.preload = 'metadata';
-    heroVideo.insertAdjacentHTML('afterend', '<button class="landing-video-toggle" type="button" aria-label="Tạm dừng video" aria-pressed="false">Tạm dừng video</button>');
-    const videoControls = doc.createElement('script');
-    videoControls.textContent = `(function(){var v=document.querySelector('#hero .vv'),b=document.querySelector('.landing-video-toggle');if(!v||!b)return;function sync(){b.textContent=v.paused?'Phát video':'Tạm dừng video';b.setAttribute('aria-label',b.textContent);b.setAttribute('aria-pressed',String(v.paused))}v.addEventListener('play',sync);v.addEventListener('pause',sync);b.addEventListener('click',function(){if(v.paused){v.play().catch(sync)}else v.pause()});sync()})();`;
-    doc.body.append(videoControls);
-  }
+  refineHero(doc);
   doc
     .querySelector('#hero')!
     .insertAdjacentHTML('afterend', '<div id="patient-summary"></div>');
@@ -142,119 +287,43 @@ export function buildLandingDocument(data: LandingData) {
     'Khám phá các chuyên khoa và tìm hiểu dịch vụ chăm sóc phù hợp với bạn.';
   doc.querySelector('#bs')?.removeAttribute('data-theme-s');
   const gallery = doc.querySelector('#ag')!;
-  const cards = Array.from(gallery.children, (element) => element.outerHTML);
-  gallery.innerHTML =
-    data.specialties
-      .map((s, i) => {
-        const temp = doc.createElement('div');
-        temp.innerHTML = cards[i % cards.length];
-        temp.querySelector('h3')!.textContent = s.name;
-        temp.querySelector('small')!.textContent =
-          s.description || 'Tìm hiểu chuyên khoa';
-        const media = temp.querySelector<HTMLElement>('.ag-m')!;
-        const cover = specialtyImage(s.code) || '/images/pregnancy-7089337.jpg';
-        media.style.backgroundImage = 'url("' + cover + '"), url("/images/pregnancy-7089337.jpg")';
-        media.style.backgroundPosition = 'center';
-        media.style.backgroundSize = 'cover';
-        media.style.backgroundRepeat = 'no-repeat';
-        temp.firstElementChild!.setAttribute('aria-label', s.name);
-        temp
-          .querySelector('.ag-t')!
-          .insertAdjacentHTML(
-            'beforeend',
-            `<a class="live-link" href="/chuyen-khoa/${encodeURIComponent(s.slug)}">Xem chuyên khoa →</a>`,
-          );
-        return temp.innerHTML;
-      })
-      .join('') ||
-    '<p>Chưa tải được danh sách chuyên khoa. <a href="/bac-si">Xem danh bạ</a></p>';
-  if (!data.specialties.length) gallery.classList.add('landing-empty');
-  doc.querySelector('#dv .gr3')!.innerHTML =
-    data.services
-      .slice(0, 6)
-      .map((s, index) => {
-        const price =
-          s.prices?.find((p) => p.status === 'ACTIVE') ??
-          s.prices?.find((p) => !p.status);
-        const label =
-          price?.amountMinor != null
-            ? new Intl.NumberFormat('vi-VN', {
-                style: 'currency',
-                currency: price.currency || 'VND',
-              }).format(price.amountMinor)
-            : 'Liên hệ để biết giá';
-        const title = (s.name || '').toLocaleLowerCase('vi');
-        const fallback = /sơ sinh|sinh con|sinh mổ|trẻ/.test(title) ? '/images/pregnancy-7055910.jpg'
-          : '/images/pregnancy-7089337.jpg';
-        const safe = s.thumbnailUrl && /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_/-]+\.webp$/.test(s.thumbnailUrl);
-        const photo = safe ? 'url(' + s.thumbnailUrl + '), url(' + fallback + ')' : 'url(' + fallback + ')';
-        return `<article class="cd rv service-photo-card" style="--service-photo:${photo}">
-          <span class="service-card-photo" aria-hidden="true"></span>
-          <div class="service-card-content">
-            <span class="service-card-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-            <h3>${esc(s.name)}</h3>
-            <div class="service-card-reveal"><div class="service-card-details">
-              <p>${esc(s.summary)}</p><b class="pr">${esc(label)}</b>
-              <a class="live-link" href="/dich-vu/${encodeURIComponent(s.slug || s.id || '')}">Xem dịch vụ →</a>
-            </div></div>
-          </div>
-        </article>`;
-      })
-      .join('') ||
-    '<p>Chưa tải được dịch vụ. <a href="/dich-vu">Mở danh mục dịch vụ</a></p>';
-  doc
-    .querySelector('#dv')!
-    .insertAdjacentHTML(
-      'beforeend',
-      '<a class="live-link" href="/dich-vu">Xem tất cả dịch vụ →</a>',
-    );
+  const cards = doc.createElement('template');
+  cards.id = 'landing-specialty-cards';
+  cards.content.append(...gallery.children);
+  gallery.after(cards);
   const fallbackDoctors = doc.createElement('div');
   fallbackDoctors.className = 'landing-doctor-fallback';
-  fallbackDoctors.innerHTML = data.doctors
-    .map(
-      (d) =>
-        `<article><h3>${esc(d.profile?.fullName || d.fullName || 'Bác sĩ')}</h3><p>${esc(d.specialties?.map((s) => s.name).join(', '))}</p><a href="/dat-lich">Đặt lịch khám →</a></article>`,
-    )
-    .join('');
   doc.querySelector('#row')!.after(fallbackDoctors);
-  doc
-    .querySelector('#ts .p')!
-    .insertAdjacentHTML(
-      'afterend',
-      '<p class="landing-note"><a href="/cam-nang-thai-ky">Mở cẩm nang thai kỳ →</a></p>',
-    );
+  renderLandingSpecialties(doc, data?.errors.includes('chuyên khoa') ? null : data?.specialties);
+  renderLandingDoctors(doc, data?.errors.includes('bác sĩ') ? null : data?.doctors);
   doc.querySelector('#cylCta')!.setAttribute('href', '/dat-lich');
   doc.querySelectorAll<HTMLElement>('.journey-entries article').forEach((entry, index) => {
     entry.dataset.photo = stockPregnancyPhotos[index];
   });
   // Replace About section SVG illustrations with real photos.
   const aboutMain = doc.querySelector('#about .am')!;
-  aboutMain.innerHTML = `<img src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=900&q=80" alt="Quầy lễ tân phòng khám Tâm An" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  aboutMain.innerHTML = `<img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=900&q=80" alt="Quầy lễ tân phòng khám Tâm An" style="width:100%;height:100%;object-fit:cover;display:block">`;
   const aboutSub = doc.querySelector('#about .as')!;
-  aboutSub.innerHTML = `<img src="https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=600&q=80" alt="Khu chờ phòng khám" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  doc.querySelector('#vas')!.setAttribute('href', '/dat-lich');
-  doc.querySelector('#vas')!.lastChild!.textContent = 'Đặt lịch khám';
-  doc.querySelector('#fb .p')!.textContent =
-    'Các lời chia sẻ dưới đây là nội dung minh họa của thiết kế.';
-  if (data.errors.length)
-    doc
-      .querySelector('#about')!
-      .insertAdjacentHTML(
-        'beforebegin',
-        `<div class="landing-note" role="status">Không tải được: ${esc(data.errors.join(', '))}. <button id="retry-public" type="button">Thử lại</button></div>`,
-      );
-  // Only adapt data and routing. The supplied animation algorithms and timings remain intact.
+  aboutSub.innerHTML = `<img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=600&q=80" alt="Khu chờ phòng khám" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  // The hero headline is animated by CSS. Other sections retain their original animations.
   for (const script of Array.from(doc.querySelectorAll('script:not([src])'))) {
     let code = script.textContent || '';
+    if (!code.includes('function row(){')) continue;
+    code = code
+      .replace(/\/\* vela-style hero \*\/[\s\S]*?(?=\/\* statistics count up)/, '')
+      .replace('heroInit();', '');
     code = code.replace(
       "var t=q(a.getAttribute('href'));",
       "var h=a.getAttribute('href');if(!h||h==='#')return;var t=q(h);",
     );
     code = code.replace(
-      'act=2,mq=',
-      `act=${Math.min(2, Math.max(0, data.specialties.length - 1))},mq=`,
+      'gr=(r*(n-1))/(1-r),act=2,mq=',
+      'gr=n===1?1:(r*(n-1))/(1-r),act=Math.min(2,n-1),mq=',
     );
-    code = code.replace(' acc();', data.specialties.length ? ' acc();' : '');
+    code = code.replace(
+      /first=1;\r?\n function ms\(\)/,
+      "first=1;if(!n||el.hasAttribute('data-enhanced'))return;el.setAttribute('data-enhanced','');\n function ms()",
+    );
     code = code.replace(
       '!window.SplitText)',
       '!window.SplitText||!window.DrawSVGPlugin)',
@@ -265,17 +334,15 @@ export function buildLandingDocument(data: LandingData) {
     );
     code = code.replace(
       'function row(){',
-      "function row(){document.querySelector('.landing-doctor-fallback').hidden=true;",
+      "function row(){var mount=q('#row'),doctors=JSON.parse(mount.dataset.doctors||'[]');if(!doctors.length||mount.hasAttribute('data-enhanced'))return;mount.setAttribute('data-enhanced','');document.querySelector('.landing-doctor-fallback').hidden=true;",
     );
     code = code.replace(
       /Dn=\[\[.*?\]\],N=6,G=12/,
-      () =>
-        `Dn=${json(data.doctors.map((d) => [d.profile?.fullName || d.fullName || 'Bác sĩ', d.specialties?.map((s) => s.name).join(', ') || '']))},N=${data.doctors.length},G=12`,
+      'Dn=doctors.map(function(d){return[d.name,d.specialtyLabel]}),N=doctors.length,G=12',
     );
     code = code.replace(
       /var DI=\[.*?\];/s,
-      () =>
-        `var DI=${json(data.doctors.map((d) => ({ y: d.profile?.practiceStartYear ? Math.max(0, new Date().getFullYear() - d.profile.practiceStartYear) : '', e: d.profile?.professionalTitle || '', b: d.profile?.biography || 'Thông tin đang được cập nhật.', s: d.specialties?.map((s) => esc(s.name)) || [], t: 'Xem khung giờ còn trống tại trang đặt lịch.' })))};`,
+      'var DI=doctors;',
     );
     code = code.replace("d.y+'+'", "d.y===''?'—':d.y+'+'");
     // Preserve carousel transforms; use the profile image first, then a clearly
@@ -283,7 +350,7 @@ export function buildLandingDocument(data: LandingData) {
     code = code.replace(
       'el.insertBefore(c,el.firstChild);return c',
       () =>
-        `var photo=${json(data.doctors.map((d) => d.profile?.photoUrl || ''))}[i],isProfile=!!photo;if(!photo)photo=${json(stockCarePhotos)}[i%${stockCarePhotos.length}];if(photo&&/^(https?:\\/\\/|\\/(?!\\/))/.test(photo)){var img=document.createElement('img');img.draggable=false;img.src=photo;img.alt=isProfile?d[0]:'Ảnh minh họa chăm sóc y tế';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=function(){img.remove()};c.appendChild(img)}el.insertBefore(c,el.firstChild);return c`,
+        `var photo=doctors[i].photo,isProfile=!!photo;if(!photo)photo=${json(stockCarePhotos)}[i%${stockCarePhotos.length}];if(photo&&/^(https?:\\/\\/|\\/(?!\\/))/.test(photo)){var img=document.createElement('img');img.draggable=false;img.src=photo;img.alt=isProfile?d[0]:'Ảnh minh họa chăm sóc y tế';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=function(){img.remove()};c.appendChild(img)}el.insertBefore(c,el.firstChild);return c`,
     );
     code = code.replace(
       'href="#lienhe">Liên hệ tư vấn</a></div>',
@@ -305,22 +372,36 @@ export function buildLandingDocument(data: LandingData) {
     // shared initializer safe when the optional marquee mount is absent.
     code = code.replace('mt.innerHTML=h+h;', 'if(mt)mt.innerHTML=h+h;');
     code = code.replace('if(!reduce){var tw=gsap.to(mt,', 'if(!reduce&&mt){var tw=gsap.to(mt,');
-    if (data.specialties.length === 1)
-      code = code.replace('gr=(r*(n-1))/(1-r)', 'gr=1');
     code = code
       .replaceAll('P[i][', 'P[i%P.length][')
-      .replaceAll("+' / 06'", "+' / '+String(N).padStart(2,'0')");
-    if (!data.doctors.length) code = code.replace(' row();', '');
-    script.textContent = code;
+      .replaceAll("+' / 06'", "+' / '+String(N).padStart(2,'0')")
+      .replace("ScrollTrigger.create({trigger:el,start:'top bottom',end:'bottom top',onLeave:", "var rowVisible=false;ScrollTrigger.create({trigger:el,start:'top bottom',end:'bottom top',onToggle:function(trigger){rowVisible=trigger.isActive},onLeave:")
+      .replace('gsap.ticker.add(function(t,d){d=', 'gsap.ticker.add(function(t,d){if(!rowVisible)return;d=')
+      .replace("var hv=q('.vv');if(hv&&reduce){hv.removeAttribute('autoplay');hv.pause()}", '')
+      .replace('function init(){statsCount();', "function init(){H.removeAttribute('data-animation-fallback');statsCount();")
+      .replace(' row();', ` row();
+ document.addEventListener('landing:specialties',function(){acc();ScrollTrigger.refresh()});
+ document.addEventListener('landing:doctors',function(){row();ScrollTrigger.refresh()});
+ ScrollTrigger.refresh();`);
+    // Fetch the installed animation runtime after the first frame can paint.
+    // Ordered dynamic scripts register in the iframe's own window.
+    script.textContent = `(function () {
+      function start() { ${code} }
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        Promise.all(${json([gsapUrl, scrollTriggerUrl, splitTextUrl, drawSvgUrl])}.map(function (src) {
+          return new Promise(function (resolve) {
+            var script = document.createElement('script');
+            script.async = false;
+            script.onload = script.onerror = resolve;
+            script.src = src;
+            document.head.appendChild(script);
+          });
+        })).then(start);
+      }); });
+    })();`;
   }
-  if (!data.doctors.length) {
-    doc.querySelector('#row')!.innerHTML =
-      '<p>Chưa có dữ liệu bác sĩ để hiển thị.</p>';
-    doc.querySelector('#row')!.classList.add('landing-empty');
-  }
-  // Remove the four homepage sections requested: featured services, reasons
-  // to choose Tâm An, pregnancy journey, and customer testimonials.
-  for (const sectionId of ['dv', 'why', 'ts', 'fb']) {
+  // Omit sections that are not shown on the public homepage.
+  for (const sectionId of ['dv', 'why', 'ts', 'fb', 'faq']) {
     doc.getElementById(sectionId)?.remove();
   }
   if (doc.getElementById('cyl')) {
@@ -333,5 +414,8 @@ export function buildLandingDocument(data: LandingData) {
   if (journeySection && specialtiesSection) {
     specialtiesSection.before(journeySection);
   }
+  const ready = doc.createElement('script');
+  ready.textContent = "window.frameElement?.dispatchEvent(new Event('landing:ready'));";
+  doc.body.append(ready);
   return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
 }
