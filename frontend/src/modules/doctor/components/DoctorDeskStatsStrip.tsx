@@ -1,7 +1,7 @@
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
-  SoundOutlined,
+  MedicineBoxOutlined,
   UsergroupAddOutlined,
 } from '@ant-design/icons';
 import { Tag } from 'antd';
@@ -23,96 +23,73 @@ export function DoctorDeskStatsStrip({
   totalToday,
   completedCount,
 }: DoctorDeskStatsProps) {
+  const ticketCode = currentServing?.ticketCode;
+  const counts = [
+    {
+      key: 'waiting',
+      label: 'Chờ vào khám',
+      value: waitingCount,
+      unit: 'bệnh nhân',
+      description: 'Đã check-in tại quầy',
+      icon: ClockCircleOutlined,
+    },
+    {
+      key: 'total',
+      label: 'Tổng ca hôm nay',
+      value: totalToday,
+      unit: 'lượt khám',
+      description: 'Lịch hẹn được phân công cho phòng',
+      icon: UsergroupAddOutlined,
+    },
+    {
+      key: 'completed',
+      label: 'Đã hoàn tất',
+      value: completedCount,
+      unit: 'ca khám',
+      description: 'Đã đóng hồ sơ khám',
+      icon: CheckCircleOutlined,
+    },
+  ];
+
   return (
-    <div className="doctor-kpi-grid">
-      {/* 1. Đang khám / Đang gọi hiện tại */}
-      <div
-        className={`doctor-kpi-card ${currentServing ? 'is-active-serving' : ''}`}
-      >
-        <div className="doctor-kpi-label">
-          <span>🩺 Đang khám / Gọi số</span>
-          {currentServing?.ticketCode ? (
-            <Tag color="green" style={{ margin: 0, fontWeight: 700 }}>
-              {currentServing.status === 'IN_CLINICAL_CARE'
-                ? 'ĐANG KHÁM'
-                : 'SỐ ĐÃ GỌI'}
-            </Tag>
-          ) : (
-            <Tag color="default" style={{ margin: 0 }}>
-              TRỐNG PHÒNG
-            </Tag>
-          )}
+    <div className="doctor-desk-stats" role="group" aria-label="Thống kê hàng đợi">
+      <div className="doctor-desk-metric doctor-desk-metric-serving">
+        <div className="doctor-desk-metric-label">
+          <MedicineBoxOutlined aria-hidden="true" />
+          <span>Đang khám / Gọi số</span>
         </div>
-        <div className="doctor-kpi-value">
-          {currentServing?.ticketCode ? (
-            <>
-              <span style={{ color: '#0B5CAD', fontFamily: 'monospace' }}>
-                STT {currentServing.ticketCode}
-              </span>
-            </>
+        <div className="doctor-desk-metric-value">
+          {ticketCode ? (
+            <strong>STT {ticketCode}</strong>
           ) : (
-            <span style={{ fontSize: 16, color: '#64748b', fontWeight: 600 }}>
-              Chưa gọi bệnh nhân
-            </span>
+            <span className="doctor-desk-metric-empty">Chưa gọi bệnh nhân</span>
           )}
+          <Tag color={ticketCode ? 'green' : 'default'}>
+            {ticketCode
+              ? currentServing?.status === 'IN_CLINICAL_CARE' ? 'Đang khám' : 'Số đã gọi'
+              : 'Trống phòng'}
+          </Tag>
         </div>
-        <div className="doctor-kpi-sub">
+        <div className="doctor-desk-metric-description">
           {currentServing?.patientName
             ? `Bệnh nhân: ${currentServing.patientName}`
             : 'Nhấn "Gọi số tiếp theo" để tiếp nhận'}
         </div>
       </div>
 
-      {/* 2. Đang chờ ngoài cửa (Checked-in) */}
-      <div className="doctor-kpi-card">
-        <div className="doctor-kpi-label">
-          <span>⏳ Chờ vào khám</span>
-          <ClockCircleOutlined style={{ color: '#f59e0b', fontSize: 16 }} />
+      {counts.map(({ key, label, value, unit, description, icon: Icon }) => (
+        <div key={key} className={`doctor-desk-metric doctor-desk-metric-${key}`}>
+          <div className="doctor-desk-metric-label">
+            <Icon aria-hidden="true" />
+            <span>{label}</span>
+          </div>
+          <div className="doctor-desk-metric-value">
+            <strong>{value}</strong>
+            <span>{unit}</span>
+          </div>
+          <div className="doctor-desk-metric-description">{description}</div>
         </div>
-        <div className="doctor-kpi-value">
-          <span style={{ color: waitingCount > 0 ? '#d97706' : '#0f172a' }}>
-            {waitingCount}
-          </span>
-          <span style={{ fontSize: 14, fontWeight: 500, color: '#64748b' }}>
-            bệnh nhân
-          </span>
-        </div>
-        <div className="doctor-kpi-sub">
-          Đã check-in quầy & sẵn sàng vào phòng
-        </div>
-      </div>
-
-      {/* 3. Tổng ca tiếp nhận hôm nay */}
-      <div className="doctor-kpi-card">
-        <div className="doctor-kpi-label">
-          <span>📋 Tổng ca hôm nay</span>
-          <UsergroupAddOutlined style={{ color: '#0284c7', fontSize: 16 }} />
-        </div>
-        <div className="doctor-kpi-value">
-          <span>{totalToday}</span>
-          <span style={{ fontSize: 14, fontWeight: 500, color: '#64748b' }}>
-            lượt khám
-          </span>
-        </div>
-        <div className="doctor-kpi-sub">Lịch hẹn được phân công cho phòng</div>
-      </div>
-
-      {/* 4. Đã khám hoàn tất */}
-      <div className="doctor-kpi-card">
-        <div className="doctor-kpi-label">
-          <span>✅ Đã hoàn tất</span>
-          <CheckCircleOutlined style={{ color: '#10b981', fontSize: 16 }} />
-        </div>
-        <div className="doctor-kpi-value">
-          <span style={{ color: '#059669' }}>{completedCount}</span>
-          <span style={{ fontSize: 14, fontWeight: 500, color: '#64748b' }}>
-            ca khám
-          </span>
-        </div>
-        <div className="doctor-kpi-sub">
-          Đã đóng hồ sơ và kết thúc buổi khám
-        </div>
-      </div>
+      ))}
     </div>
   );
 }

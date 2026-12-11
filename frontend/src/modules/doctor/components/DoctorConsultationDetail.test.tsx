@@ -39,11 +39,15 @@ function show(request: any, state = 'IN_PROGRESS') {
       allEncounters={[]}
       doctor={null}
       request={request}
+      stream={missingAvatar}
       onBack={vi.fn()}
       onReload={vi.fn()}
     />,
   );
 }
+const missingAvatar = async () => {
+  throw new Error('Avatar unavailable');
+};
 function response(state = 'IN_PROGRESS', version = 3) {
   return { data: { id: 'encounter', patientId: 'patient', state, version } };
 }
@@ -82,9 +86,23 @@ it('keeps historical reports accessible when the service option is later disable
 });
 
 it('keeps completion available in review and generates the report only after finalizing', async () => {
-  const request = vi.fn().mockImplementation(async (path: string) => {
+  const request = vi.fn().mockImplementation(async (path: string, _options?: RequestInit) => {
     if (path === `${base}/finalize`) return response('FINALIZED', 4);
-    if (path === base) return response('READY_FOR_REVIEW');
+    if (path === base) return {
+      data: {
+        ...response('READY_FOR_REVIEW').data,
+        orders: [
+          { catalogServiceId: 'ultrasound', stageCode: 'ULTRASOUND', status: 'VERIFIED', resultNotes: 'Bình thường' },
+          { catalogServiceId: 'glucose', stageCode: 'DIAGNOSTIC', status: 'PERFORMED' },
+        ],
+      },
+    };
+    if (path === '/api/catalog/services') return {
+      data: [{ id: 'ultrasound', name: 'Siêu âm thai 2D' }],
+    };
+    if (path === '/api/catalog/services/glucose') return {
+      data: { id: 'glucose', name: 'Nghiệm pháp dung nạp glucose (OGTT) thai kỳ' },
+    };
     return { data: [] };
   });
   show(request, 'READY_FOR_REVIEW');
@@ -102,6 +120,16 @@ it('keeps completion available in review and generates the report only after fin
       ),
     ).toBe(true),
   );
+  const [finalizeIndex, reportIndex] = [
+    `${base}/finalize`,
+    '/api/documents/encounter-reports',
+  ].map((endpoint) => request.mock.calls.findIndex(([path]) => path === endpoint));
+  expect(reportIndex).toBeGreaterThan(finalizeIndex);
+  const report = JSON.parse(request.mock.calls[reportIndex][1]?.body as string);
+  expect(report.clinicalOrders).toEqual([
+    { name: 'Siêu âm thai 2D', category: 'Siêu âm thai', status: 'VERIFIED' },
+    { name: 'Nghiệm pháp dung nạp glucose (OGTT) thai kỳ', category: 'Cận lâm sàng', status: 'PERFORMED' },
+  ]);
 });
 
 it('serializes autosaves and uses the refreshed version for the next clinical write', async () => {

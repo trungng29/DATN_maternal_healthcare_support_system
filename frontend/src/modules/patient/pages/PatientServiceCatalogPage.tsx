@@ -1,6 +1,7 @@
 import { useCatalogFallback } from '../../../shared/components/portal/catalogImages';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppLink } from '../../../app/navigation';
+import { CatalogLoadError } from '../../../shared/components/portal/CatalogLoadError';
 import { PortalPagination } from '../../../shared/components/portal/PortalPagination';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
@@ -244,7 +245,8 @@ export function PatientServiceCatalogPage() {
   const [services, setServices] = useState<ServiceData[]>([]);
   const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
   const [doctors, setDoctors] = useState<DoctorData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
@@ -310,17 +312,19 @@ export function PatientServiceCatalogPage() {
 
   // 3. Tải danh sách Dịch vụ Y tế (Toàn bộ dữ liệu thật từ DB)
   useEffect(() => {
-    setLoading(true);
-    apiRequest<{ data: ServiceData[] }>('/api/catalog/services?limit=100')
+    const controller = new AbortController();
+    setLoadState('loading');
+    apiRequest<{ data: ServiceData[] }>('/api/catalog/services?limit=100', { signal: controller.signal })
       .then((res) => {
+        if (controller.signal.aborted) return;
         setServices(res.data || []);
-        setLoading(false);
+        setLoadState('ready');
       })
-      .catch((err) => {
-        console.error('Lỗi tải dịch vụ:', err);
-        setLoading(false);
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadState('error');
       });
-  }, []);
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   // Tạo map tra cứu chuyên khoa
   const specialtyMap = useMemo(() => {
@@ -946,7 +950,7 @@ export function PatientServiceCatalogPage() {
 
             {/* CỘT PHẢI: LƯỚI 3 DỊCH VỤ MỖI HÀNG + PHÂN TRANG */}
             <section className="psc-content" ref={contentTopRef}>
-              {loading ? (
+              {loadState === 'loading' ? (
                 <div
                   style={{
                     textAlign: 'center',
@@ -956,6 +960,8 @@ export function PatientServiceCatalogPage() {
                 >
                   <p>Đang tải danh mục dịch vụ...</p>
                 </div>
+              ) : loadState === 'error' ? (
+                <CatalogLoadError title="Chưa tải được danh mục dịch vụ" onRetry={() => setLoadAttempt((attempt) => attempt + 1)} />
               ) : filteredServices.length === 0 ? (
                 <div className="psc-empty-state">
                   <div className="psc-empty-icon">

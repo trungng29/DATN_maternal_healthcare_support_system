@@ -4,7 +4,7 @@ import {
   CalendarOutlined,
   PlusOutlined,
   DeleteOutlined,
-  CheckCircleOutlined,
+  EditOutlined,
   ClockCircleOutlined,
   WarningOutlined,
   LoadingOutlined,
@@ -12,6 +12,8 @@ import {
   ScheduleOutlined,
   TagOutlined,
   CheckOutlined,
+  DownOutlined,
+  FileTextOutlined,
   CloseCircleOutlined,
 } from '@ant-design/icons';
 import {
@@ -27,7 +29,9 @@ import {
   Table,
   DatePicker,
   Divider,
+  Dropdown,
 } from 'antd';
+import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import type { Requester } from '../../../services/catalog';
@@ -55,6 +59,16 @@ interface DoctorClinicalOrdersProps {
   encounterId: string;
   patientId: string;
   encounterState: string;
+}
+
+interface AdviceFields {
+  title: string;
+  description: string;
+}
+
+interface PlanItem extends AdviceFields {
+  id: string;
+  type: string;
 }
 
 function formatFollowUpDateDisplay(dateStr?: string | null) {
@@ -95,6 +109,13 @@ function formatFollowUpDateDisplay(dateStr?: string | null) {
   };
 }
 
+const templateCategoryLabels: Record<string, string> = {
+  DIET: 'Dinh dưỡng',
+  FETAL_MONITORING: 'Theo dõi thai nhi',
+  MATERNAL_HEALTH: 'Chăm sóc mẹ',
+  EMERGENCY_WARNING: 'Dấu hiệu cần đi khám ngay',
+};
+
 export function DoctorClinicalOrders({
   request,
   encounterId,
@@ -120,12 +141,16 @@ export function DoctorClinicalOrders({
   const [plansLoading, setPlansLoading] = useState(false);
   const [templates, setTemplates] = useState<TreatmentPlanTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [templatesError, setTemplatesError] = useState(false);
+  const [applyingTemplate, setApplyingTemplate] = useState<string | null>(null);
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
 
   // Modal thêm dặn dò riêng
   const [customPlanModalOpen, setCustomPlanModalOpen] = useState(false);
+  const [editingAdvice, setEditingAdvice] = useState<{ planId: string; itemId: string; version: unknown } | null>(null);
   const [savingPlan, setSavingPlan] = useState(false);
   const [completingItemId, setCompletingItemId] = useState<string | null>(null);
-  const [customPlanForm] = Form.useForm();
+  const [customPlanForm] = Form.useForm<AdviceFields>();
 
   // State cục bộ ngày tái khám (Optimistic UI tức thì không độ trễ)
   const [localFollowUpDate, setLocalFollowUpDate] = useState<
@@ -190,11 +215,12 @@ export function DoctorClinicalOrders({
   // ─── LOAD MẪU DẶN DÒ TỪ DATABASE (treatment_plan_templates) ───
   const fetchTemplates = async () => {
     setTemplatesLoading(true);
+    setTemplatesError(false);
     try {
       const data = await listTreatmentPlanTemplates(request);
       setTemplates(data || []);
-    } catch (err: any) {
-      console.warn('Tải mẫu dặn dò thất bại:', err);
+    } catch {
+      setTemplatesError(true);
     } finally {
       setTemplatesLoading(false);
     }
@@ -237,8 +263,17 @@ export function DoctorClinicalOrders({
   // Danh sách lời dặn trong kế hoạch hiện tại
   const planItems = useMemo(() => {
     if (!activePlan || !Array.isArray(activePlan.items)) return [];
-    return activePlan.items as any[];
+    return activePlan.items as PlanItem[];
   }, [activePlan]);
+  const adviceItems = planItems.filter((item) => item.type !== 'APPOINTMENT');
+
+  const openAdviceForm = (item?: PlanItem) => {
+    setEditingAdvice(item && activePlan?.id
+      ? { planId: activePlan.id, itemId: item.id, version: activePlan.version }
+      : null);
+    customPlanForm.setFieldsValue({ title: item?.title ?? '', description: item?.description ?? '' });
+    setCustomPlanModalOpen(true);
+  };
 
   // Thuốc đang chọn trong modal
   const currentSelectedMed = useMemo(() => {
@@ -340,7 +375,7 @@ export function DoctorClinicalOrders({
 
   // ─── THÊM NHANH TỪ MẪU DẶN DÒ DB (treatment_plan_templates) ───
   const handleApplyTemplate = async (template: TreatmentPlanTemplate) => {
-    if (!patientId || !encounterId) return;
+    if (!canEdit || !patientId || !encounterId || plansLoading || applyingTemplate) return;
 
     // Kiểm tra xem lời dặn này đã có trong danh sách chưa
     const isExisted = planItems.some(
@@ -352,6 +387,7 @@ export function DoctorClinicalOrders({
       return;
     }
 
+    setApplyingTemplate(template.id);
     try {
       const newItem = {
         type: 'CARE_INSTRUCTION',
@@ -368,7 +404,6 @@ export function DoctorClinicalOrders({
             'Dặn dò chế độ dinh dưỡng, theo dõi thai máy và lịch hẹn tái khám.',
           items: [newItem],
         });
-        message.success(`Đã thêm dặn dò "${template.title}".`);
       } else {
         const existingItems = Array.isArray(activePlan.items)
           ? activePlan.items
@@ -380,25 +415,34 @@ export function DoctorClinicalOrders({
           summary: activePlan.summary || 'Kế hoạch theo dõi thai kỳ',
           items: [...existingItems, newItem],
         });
-        message.success(`Đã thêm dặn dò "${template.title}".`);
       }
 
       await fetchPlans();
+      message.success(`Đã thêm dặn dò "${template.title}".`);
     } catch (err: any) {
       message.error(err?.message || 'Không thể áp dụng mẫu dặn dò.');
+    } finally {
+      setApplyingTemplate(null);
     }
   };
 
   // ─── THÊM LỜI DẶN TỰ DO CÁ NHÂN HÓA ───
-  const handleSaveCustomPlan = async (values: any) => {
-    if (!patientId || !encounterId) return;
+  const handleSaveCustomPlan = async (values: AdviceFields) => {
+    if (!canEdit || !patientId || !encounterId || savingPlan) return;
+    if (editingAdvice && (
+      activePlan?.id !== editingAdvice.planId || activePlan.version !== editingAdvice.version ||
+      !adviceItems.some((item) => item.id === editingAdvice.itemId)
+    )) {
+      message.error('Kế hoạch đã thay đổi. Mở lại lời dặn để chỉnh sửa.');
+      return;
+    }
 
     setSavingPlan(true);
     try {
       const newItem = {
         type: 'CARE_INSTRUCTION',
-        title: values.title?.trim(),
-        description: values.description?.trim() || '',
+        title: values.title.trim(),
+        description: values.description.trim(),
       };
 
       if (!activePlan) {
@@ -409,24 +453,24 @@ export function DoctorClinicalOrders({
           summary: 'Dặn dò thai kỳ cá thể hóa.',
           items: [newItem],
         });
-        message.success(`Đã thêm dặn dò "${newItem.title}".`);
       } else {
-        const existingItems = Array.isArray(activePlan.items)
-          ? activePlan.items
-          : [];
         await updateTreatmentPlan(request, String(activePlan.id), {
           reason: 'Bác sĩ cập nhật kế hoạch chăm sóc',
           version: activePlan.version,
           title: activePlan.title || 'Kế hoạch theo dõi & Chăm sóc thai kỳ',
           summary: activePlan.summary || 'Kế hoạch theo dõi thai kỳ',
-          items: [...existingItems, newItem],
+          items: editingAdvice
+            ? planItems.map((item) => item.id === editingAdvice.itemId
+              ? { ...item, title: newItem.title, description: newItem.description }
+              : item)
+            : [...planItems, newItem],
         });
-        message.success(`Đã thêm dặn dò "${newItem.title}".`);
       }
 
       setCustomPlanModalOpen(false);
       customPlanForm.resetFields();
       await fetchPlans();
+      message.success(editingAdvice ? 'Đã lưu thay đổi dặn dò.' : `Đã thêm dặn dò "${newItem.title}".`);
     } catch (err: any) {
       message.error(err?.message || 'Không thể lưu dặn dò.');
     } finally {
@@ -435,19 +479,15 @@ export function DoctorClinicalOrders({
   };
 
   // ─── XÓA DẶN DÒ KHỎI KẾ HOẠCH ───
-  const handleDeletePlanItem = async (index: number) => {
+  const handleDeletePlanItem = async (itemId: string) => {
     if (!activePlan) return;
     try {
-      const existingItems = Array.isArray(activePlan.items)
-        ? [...activePlan.items]
-        : [];
-      existingItems.splice(index, 1);
       await updateTreatmentPlan(request, String(activePlan.id), {
         reason: 'Bác sĩ cập nhật kế hoạch chăm sóc',
         version: activePlan.version,
         title: activePlan.title || 'Kế hoạch theo dõi thai kỳ',
         summary: activePlan.summary || '',
-        items: existingItems,
+        items: planItems.filter((item) => item.id !== itemId),
       });
       message.success('Đã xóa dặn dò.');
       await fetchPlans();
@@ -501,8 +541,6 @@ export function DoctorClinicalOrders({
           title: activePlan.title || 'Kế hoạch theo dõi thai kỳ',
           summary: activePlan.summary || '',
           effectiveTo: targetDate,
-
-          items: activePlan.items || [],
         });
       }
 
@@ -679,12 +717,12 @@ export function DoctorClinicalOrders({
         </span>
       ),
     },
-    {
+    ...(canEdit ? [{
       title: 'Thao tác',
       key: 'action',
       width: 75,
-      align: 'center',
-      render: (_text, _item, index) => {
+      align: 'center' as const,
+      render: (_text: any, _item: any, index: number) => {
         if (!canEdit) return null;
         return (
           <Popconfirm
@@ -704,18 +742,54 @@ export function DoctorClinicalOrders({
           </Popconfirm>
         );
       },
-    },
+    }] : []),
   ];
 
-  // Gom nhóm template từ DB theo category
   const categorizedTemplates = useMemo(() => {
-    return {
-      diet: templates.filter((t) => t.category === 'DIET'),
-      fetal: templates.filter((t) => t.category === 'FETAL_MONITORING'),
-      maternal: templates.filter((t) => t.category === 'MATERNAL_HEALTH'),
-      emergency: templates.filter((t) => t.category === 'EMERGENCY_WARNING'),
-    };
+    const groups = new Map<string, TreatmentPlanTemplate[]>();
+    for (const template of templates) {
+      const group = groups.get(template.category);
+      if (group) group.push(template);
+      else groups.set(template.category, [template]);
+    }
+    return [...groups];
   }, [templates]);
+
+  let templateMenuItems: MenuProps['items'];
+  if (templatesLoading) {
+    templateMenuItems = [{ key: 'loading', label: 'Đang tải mẫu…', disabled: true }];
+  } else if (templatesError) {
+    templateMenuItems = [{ key: 'retry', label: 'Tải mẫu thất bại · Thử lại', onClick: () => void fetchTemplates() }];
+  } else if (!categorizedTemplates.length) {
+    templateMenuItems = [{ key: 'empty', label: 'Chưa có mẫu dặn dò', disabled: true }];
+  } else {
+    templateMenuItems = categorizedTemplates.map(([category, group]) => ({
+      type: 'group',
+      key: category,
+      label: templateCategoryLabels[category] ?? category,
+      children: group.map((template) => {
+        const isAdded = planItems.some((item) =>
+          item.title === template.title || item.description === template.content,
+        );
+        return {
+          key: template.id,
+          title: template.content,
+          disabled: isAdded || plansLoading || applyingTemplate !== null,
+          icon: isAdded ? <CheckOutlined aria-hidden="true" /> : <PlusOutlined aria-hidden="true" />,
+          label: (
+            <span className="care-template-option">
+              <span>{template.title}</span>
+              {isAdded && <span className="care-template-added">Đã thêm</span>}
+            </span>
+          ),
+          onClick: () => {
+            setTemplateMenuOpen(false);
+            void handleApplyTemplate(template);
+          },
+        };
+      }),
+    }));
+  }
 
   return (
     <div className="clinical-orders-workbench">
@@ -738,15 +812,6 @@ export function DoctorClinicalOrders({
                   >
                     {medicationItems.length} thuốc
                   </Tag>
-                  {medicationItems.length > 0 && (
-                    <Tag
-                      color="success"
-                      icon={<CheckCircleOutlined />}
-                      style={{ fontWeight: 600, borderRadius: 12 }}
-                    >
-                      Đã tự động lưu
-                    </Tag>
-                  )}
                 </div>
               </div>
             </div>
@@ -754,11 +819,10 @@ export function DoctorClinicalOrders({
             <div className="card-header-actions">
               {canEdit && (
                 <Button
-                  size="small"
+                  className="clinical-add-action-button"
                   type="primary"
                   icon={<PlusOutlined />}
                   onClick={handleOpenAddMedModal}
-                  style={{ background: '#0B5CAD', fontWeight: 600 }}
                 >
                   Thêm thuốc
                 </Button>
@@ -807,12 +871,9 @@ export function DoctorClinicalOrders({
         </div>
 
         {/* ========================================================================= */}
-        {/* PHẦN 2: KẾ HOẠCH ĐIỀU TRỊ, DẶN DÒ THAI KỲ & LỊCH TÁI KHÁM                  */}
+        {/* PHẦN 2: KẾ HOẠCH ĐIỀU TRỊ, DẶN DÒ THAI KỲ                                  */}
         {/* ========================================================================= */}
-        <div
-          className="clinical-orders-card plans-column"
-          style={{ marginTop: 16 }}
-        >
+        <div className="clinical-orders-card plans-column">
           <div className="orders-card-header">
             <div className="card-header-title">
               <span className="header-icon-wrap icon-purple">
@@ -820,405 +881,52 @@ export function DoctorClinicalOrders({
               </span>
               <div className="header-title-text">
                 <h4>Kế hoạch điều trị & Dặn dò chăm sóc thai kỳ</h4>
-                <div className="header-badges">
-                  <Tag
-                    color="purple"
-                    style={{ fontWeight: 700, borderRadius: 12 }}
-                  >
-                    {planItems.length} dặn dò
-                  </Tag>
-                  {Boolean(activePlan?.effectiveTo) && (
-                    <Tag
-                      color="cyan"
-                      icon={<CalendarOutlined />}
-                      style={{ fontWeight: 600, borderRadius: 12 }}
-                    >
-                      Hẹn tái khám:{' '}
-                      {dayjs(String(activePlan.effectiveTo)).format(
-                        'DD/MM/YYYY',
-                      )}
-                    </Tag>
-                  )}
-                </div>
               </div>
             </div>
 
-            <div className="card-header-actions">
-              {canEdit && (
-                <Button
-                  size="small"
-                  icon={<PlusOutlined />}
-                  onClick={() => setCustomPlanModalOpen(true)}
-                  style={{ fontWeight: 600 }}
-                >
-                  Thêm dặn dò riêng
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="orders-card-body" style={{ padding: '16px 20px' }}>
-            {/* ─── CÁC PHƯƠNG ÁN DẶN DÒ CÓ SẴN TRONG DATABASE ─── */}
             {canEdit && (
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 10,
-                  padding: '12px 14px',
-                  marginBottom: 14,
-                }}
-              >
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 9 }}
+              <div className="card-header-actions care-plan-actions">
+                <Dropdown
+                  menu={{ items: templateMenuItems }}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  classNames={{ root: 'care-template-menu' }}
+                  autoFocus
+                  open={templateMenuOpen}
+                  onOpenChange={(open, info) => {
+                    if (info.source === 'trigger') setTemplateMenuOpen(open);
+                  }}
                 >
-                  {/* Nhóm Dinh dưỡng */}
-                  {categorizedTemplates.diet.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#059669',
-                          minWidth: 120,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        🥗 Dinh dưỡng:
-                      </span>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          flexWrap: 'wrap',
-                          flex: 1,
-                        }}
-                      >
-                        {categorizedTemplates.diet.map((t) => {
-                          const isAdded = planItems.some(
-                            (it) =>
-                              it.title === t.title ||
-                              it.description === t.content,
-                          );
-                          return (
-                            <Tag
-                              key={t.id}
-                              onClick={() =>
-                                !isAdded && void handleApplyTemplate(t)
-                              }
-                              style={{
-                                cursor: isAdded ? 'default' : 'pointer',
-                                borderRadius: 16,
-                                fontWeight: 600,
-                                fontSize: 12,
-                                padding: '3px 10px',
-                                margin: 0,
-                                background: isAdded ? '#d1fae5' : '#f0fdf4',
-                                borderColor: isAdded ? '#10b981' : '#bbf7d0',
-                                color: isAdded ? '#047857' : '#15803d',
-                                boxShadow: isAdded
-                                  ? 'none'
-                                  : '0 1px 2px rgba(0,0,0,0.03)',
-                                transition: 'all 0.15s ease',
-                              }}
-                              title={
-                                isAdded
-                                  ? 'Đã có trong kế hoạch dặn dò'
-                                  : t.content
-                              }
-                            >
-                              {isAdded ? (
-                                <span>
-                                  <CheckOutlined style={{ marginRight: 4 }} />
-                                  {t.title}
-                                </span>
-                              ) : (
-                                <span>+ {t.title}</span>
-                              )}
-                            </Tag>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Nhóm Thai máy & Thai nhi */}
-                  {categorizedTemplates.fetal.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#0284c7',
-                          minWidth: 120,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        👶 Thai máy & thai nhi:
-                      </span>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          flexWrap: 'wrap',
-                          flex: 1,
-                        }}
-                      >
-                        {categorizedTemplates.fetal.map((t) => {
-                          const isAdded = planItems.some(
-                            (it) =>
-                              it.title === t.title ||
-                              it.description === t.content,
-                          );
-                          return (
-                            <Tag
-                              key={t.id}
-                              onClick={() =>
-                                !isAdded && void handleApplyTemplate(t)
-                              }
-                              style={{
-                                cursor: isAdded ? 'default' : 'pointer',
-                                borderRadius: 16,
-                                fontWeight: 600,
-                                fontSize: 12,
-                                padding: '3px 10px',
-                                margin: 0,
-                                background: isAdded ? '#e0f2fe' : '#f0f9ff',
-                                borderColor: isAdded ? '#38bdf8' : '#bae6fd',
-                                color: isAdded ? '#0369a1' : '#0284c7',
-                                boxShadow: isAdded
-                                  ? 'none'
-                                  : '0 1px 2px rgba(0,0,0,0.03)',
-                                transition: 'all 0.15s ease',
-                              }}
-                              title={
-                                isAdded
-                                  ? 'Đã có trong kế hoạch dặn dò'
-                                  : t.content
-                              }
-                            >
-                              {isAdded ? (
-                                <span>
-                                  <CheckOutlined style={{ marginRight: 4 }} />
-                                  {t.title}
-                                </span>
-                              ) : (
-                                <span>+ {t.title}</span>
-                              )}
-                            </Tag>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Nhóm Sức khỏe mẹ & Huyết áp */}
-                  {categorizedTemplates.maternal.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#d97706',
-                          minWidth: 120,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        🩺 Sức khỏe mẹ:
-                      </span>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          flexWrap: 'wrap',
-                          flex: 1,
-                        }}
-                      >
-                        {categorizedTemplates.maternal.map((t) => {
-                          const isAdded = planItems.some(
-                            (it) =>
-                              it.title === t.title ||
-                              it.description === t.content,
-                          );
-                          return (
-                            <Tag
-                              key={t.id}
-                              onClick={() =>
-                                !isAdded && void handleApplyTemplate(t)
-                              }
-                              style={{
-                                cursor: isAdded ? 'default' : 'pointer',
-                                borderRadius: 16,
-                                fontWeight: 600,
-                                fontSize: 12,
-                                padding: '3px 10px',
-                                margin: 0,
-                                background: isAdded ? '#fef3c7' : '#fffbeb',
-                                borderColor: isAdded ? '#f59e0b' : '#fde68a',
-                                color: isAdded ? '#b45309' : '#d97706',
-                                boxShadow: isAdded
-                                  ? 'none'
-                                  : '0 1px 2px rgba(0,0,0,0.03)',
-                                transition: 'all 0.15s ease',
-                              }}
-                              title={
-                                isAdded
-                                  ? 'Đã có trong kế hoạch dặn dò'
-                                  : t.content
-                              }
-                            >
-                              {isAdded ? (
-                                <span>
-                                  <CheckOutlined style={{ marginRight: 4 }} />
-                                  {t.title}
-                                </span>
-                              ) : (
-                                <span>+ {t.title}</span>
-                              )}
-                            </Tag>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Nhóm Cấp cứu & Cảnh báo nguy hiểm */}
-                  {categorizedTemplates.emergency.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#dc2626',
-                          minWidth: 120,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        🚨 Cảnh báo nguy hiểm:
-                      </span>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          flexWrap: 'wrap',
-                          flex: 1,
-                        }}
-                      >
-                        {categorizedTemplates.emergency.map((t) => {
-                          const isAdded = planItems.some(
-                            (it) =>
-                              it.title === t.title ||
-                              it.description === t.content,
-                          );
-                          return (
-                            <Tag
-                              key={t.id}
-                              onClick={() =>
-                                !isAdded && void handleApplyTemplate(t)
-                              }
-                              style={{
-                                cursor: isAdded ? 'default' : 'pointer',
-                                borderRadius: 16,
-                                fontWeight: 600,
-                                fontSize: 12,
-                                padding: '3px 10px',
-                                margin: 0,
-                                background: isAdded ? '#fee2e2' : '#fef2f2',
-                                borderColor: isAdded ? '#ef4444' : '#fecaca',
-                                color: isAdded ? '#b91c1c' : '#dc2626',
-                                boxShadow: isAdded
-                                  ? 'none'
-                                  : '0 1px 2px rgba(0,0,0,0.03)',
-                                transition: 'all 0.15s ease',
-                              }}
-                              title={
-                                isAdded
-                                  ? 'Đã có trong kế hoạch dặn dò'
-                                  : t.content
-                              }
-                            >
-                              {isAdded ? (
-                                <span>
-                                  <CheckOutlined style={{ marginRight: 4 }} />
-                                  {t.title}
-                                </span>
-                              ) : (
-                                <span>+ {t.title}</span>
-                              )}
-                            </Tag>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  <Button
+                    className="care-plan-template-trigger"
+                    icon={<FileTextOutlined aria-hidden="true" />}
+                    aria-haspopup="menu"
+                    aria-expanded={templateMenuOpen}
+                    loading={applyingTemplate !== null}
+                  >
+                    Mẫu dặn dò
+                    <DownOutlined aria-hidden="true" className="care-plan-chevron" />
+                  </Button>
+                </Dropdown>
+                <Button
+                  className="clinical-add-action-button"
+                  type="primary"
+                  icon={<PlusOutlined aria-hidden="true" />}
+                  onClick={() => openAdviceForm()}
+                >
+                  Thêm dặn dò
+                </Button>
               </div>
             )}
+          </div>
 
+          <div className="orders-card-body">
             {/* ─── DANH SÁCH LỜI DẶN HIỆN CÓ ─── */}
-            {planItems.length > 0 ? (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  marginBottom: 16,
-                }}
-              >
-                {planItems.map((item, idx) => (
-                  <div
-                    key={item.id || idx}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      padding: '10px 14px',
-                      background: '#fff',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: 8,
-                    }}
-                  >
-                    <div style={{ flex: 1, paddingRight: 16 }}>
+            {adviceItems.length > 0 ? (
+              <div className="care-advice-list">
+                {adviceItems.map((item) => (
+                  <div key={item.id} className="care-advice-row">
+                    <div className="care-advice-text">
                       <div
                         style={{
                           display: 'flex',
@@ -1227,15 +935,6 @@ export function DoctorClinicalOrders({
                           marginBottom: 4,
                         }}
                       >
-                        <span
-                          style={{
-                            fontWeight: 700,
-                            color: '#64748b',
-                            fontSize: 12,
-                          }}
-                        >
-                          #{String(idx + 1).padStart(2, '0')}
-                        </span>
                         <strong style={{ color: '#1e293b', fontSize: 13.5 }}>
                           {item.title}
                         </strong>
@@ -1252,21 +951,32 @@ export function DoctorClinicalOrders({
                     </div>
 
                     {canEdit && (
-                      <Popconfirm
-                        title="Xóa lời dặn này?"
-                        onConfirm={() => void handleDeletePlanItem(idx)}
-                        okText="Xóa"
-                        cancelText="Hủy"
-                        okButtonProps={{ danger: true }}
-                      >
-                        <Button
-                          size="small"
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          title="Xóa dặn dò"
-                        />
-                      </Popconfirm>
+                      <div className="care-advice-actions">
+                        {(activePlan?.status === 'DRAFT' || activePlan?.status === 'ACTIVE') && (
+                          <Button
+                            type="text"
+                            icon={<EditOutlined aria-hidden="true" />}
+                            title="Sửa dặn dò"
+                            aria-label={`Sửa dặn dò ${item.title}`}
+                            onClick={() => openAdviceForm(item)}
+                          />
+                        )}
+                        <Popconfirm
+                          title="Xóa lời dặn này?"
+                          onConfirm={() => void handleDeletePlanItem(item.id)}
+                          okText="Xóa"
+                          cancelText="Hủy"
+                          okButtonProps={{ danger: true }}
+                        >
+                          <Button
+                            type="text"
+                            danger
+                            icon={<DeleteOutlined aria-hidden="true" />}
+                            title="Xóa dặn dò"
+                            aria-label={`Xóa dặn dò ${item.title}`}
+                          />
+                        </Popconfirm>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -1285,256 +995,259 @@ export function DoctorClinicalOrders({
                 <div style={{ fontSize: 13.5, fontWeight: 600 }}>
                   Chưa có hướng dẫn dặn dò nào được lập
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                  Nhấp vào các thẻ gợi ý phía trên hoặc nhấn nút "Thêm dặn dò
-                  riêng" để ghi chú chế độ theo dõi cho thai phụ.
-                </div>
+                {canEdit && (
+                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                    Chọn mẫu dặn dò hoặc thêm nội dung cho thai phụ.
+                  </div>
+                )}
               </div>
             )}
 
-            {/* ─── HẸN NGÀY TÁI KHÁM TIẾP THEO (THIẾT KẾ RÕ RÀNG, DỄ NHÌN) ─── */}
-            {(() => {
-              const followUpDateStr =
-                localFollowUpDate !== undefined
-                  ? localFollowUpDate
-                  : activePlan?.effectiveTo
-                    ? String(activePlan.effectiveTo)
-                    : null;
-              const dateInfo = formatFollowUpDateDisplay(followUpDateStr);
-              const isScheduled = Boolean(dateInfo);
+          </div>
+        </div>
 
-              const today = dayjs().startOf('day');
-              const targetDay = followUpDateStr
-                ? dayjs(followUpDateStr).startOf('day')
+        {/* ─── HẸN NGÀY TÁI KHÁM TIẾP THEO ─── */}
+        {(() => {
+          const followUpDateStr =
+            localFollowUpDate !== undefined
+              ? localFollowUpDate
+              : activePlan?.effectiveTo
+                ? String(activePlan.effectiveTo)
                 : null;
-              const diffDays = targetDay ? targetDay.diff(today, 'day') : null;
+          const dateInfo = formatFollowUpDateDisplay(followUpDateStr);
+          const isScheduled = Boolean(dateInfo);
 
-              return (
+          const today = dayjs().startOf('day');
+          const targetDay = followUpDateStr
+            ? dayjs(followUpDateStr).startOf('day')
+            : null;
+          const diffDays = targetDay ? targetDay.diff(today, 'day') : null;
+
+          return (
+            <section
+              className="care-follow-up-card"
+              aria-label="Lịch hẹn tái khám tiếp theo"
+              style={{
+                background: isScheduled ? '#f0fdf4' : '#f8fafc',
+                border: `1px solid ${isScheduled ? '#86efac' : '#e2e8f0'}`,
+                borderLeft: `5px solid ${isScheduled ? '#16a34a' : '#94a3b8'}`,
+                borderRadius: 10,
+                padding: '14px 18px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 14,
+                boxShadow: isScheduled
+                  ? '0 1px 4px rgba(22, 163, 74, 0.08)'
+                  : 'none',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {/* Cột trái: Thông tin lịch hẹn nổi bật */}
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 12 }}
+              >
                 <div
                   style={{
-                    background: isScheduled ? '#f0fdf4' : '#f8fafc',
-                    border: `1px solid ${isScheduled ? '#86efac' : '#e2e8f0'}`,
-                    borderLeft: `5px solid ${isScheduled ? '#16a34a' : '#94a3b8'}`,
-                    borderRadius: 10,
-                    padding: '14px 18px',
-                    marginTop: 12,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 8,
+                    background: isScheduled ? '#dcfce7' : '#e2e8f0',
+                    color: isScheduled ? '#15803d' : '#64748b',
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 14,
-                    boxShadow: isScheduled
-                      ? '0 1px 4px rgba(22, 163, 74, 0.08)'
-                      : 'none',
-                    transition: 'all 0.2s ease',
+                    justifyContent: 'center',
+                    fontSize: 22,
+                    flexShrink: 0,
                   }}
                 >
-                  {/* Cột trái: Thông tin lịch hẹn nổi bật */}
+                  <CalendarOutlined />
+                </div>
+
+                <div>
                   <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 12 }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
                   >
-                    <div
+                    <span
                       style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 8,
-                        background: isScheduled ? '#dcfce7' : '#e2e8f0',
-                        color: isScheduled ? '#15803d' : '#64748b',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 22,
-                        flexShrink: 0,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: '#1e293b',
                       }}
                     >
-                      <CalendarOutlined />
-                    </div>
+                      LỊCH HẸN TÁI KHÁM TIẾP THEO:
+                    </span>
+                    {isScheduled && dateInfo ? (
+                      <Tag
+                        color="success"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                          margin: 0,
+                        }}
+                      >
+                        ✓ {dateInfo.relativeText}
+                      </Tag>
+                    ) : (
+                      <Tag
+                        color="default"
+                        style={{
+                          fontSize: 11.5,
+                          borderRadius: 4,
+                          margin: 0,
+                        }}
+                      >
+                        Chưa đặt lịch hẹn
+                      </Tag>
+                    )}
+                  </div>
 
-                    <div>
+                  <div style={{ marginTop: 3 }}>
+                    {isScheduled && dateInfo ? (
                       <div
                         style={{
                           display: 'flex',
-                          alignItems: 'center',
+                          alignItems: 'baseline',
                           gap: 8,
-                          flexWrap: 'wrap',
                         }}
                       >
                         <span
                           style={{
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: '#1e293b',
+                            fontSize: 16,
+                            fontWeight: 800,
+                            color: '#15803d',
                           }}
                         >
-                          LỊCH HẸN TÁI KHÁM TIẾP THEO:
+                          {dateInfo.dayName}, {dateInfo.formatted}
                         </span>
-                        {isScheduled && dateInfo ? (
-                          <Tag
-                            color="success"
+                        {canEdit && (
+                          <Button
+                            type="link"
+                            size="small"
+                            danger
+                            icon={<CloseCircleOutlined />}
+                            onClick={() =>
+                              void handleUpdateFollowUpDate(null, '')
+                            }
                             style={{
+                              padding: 0,
+                              height: 'auto',
                               fontSize: 12,
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: 4,
-                              margin: 0,
+                              marginLeft: 6,
                             }}
                           >
-                            ✓ {dateInfo.relativeText}
-                          </Tag>
-                        ) : (
-                          <Tag
-                            color="default"
-                            style={{
-                              fontSize: 11.5,
-                              borderRadius: 4,
-                              margin: 0,
-                            }}
-                          >
-                            Chưa đặt lịch hẹn
-                          </Tag>
+                            Hủy hẹn
+                          </Button>
                         )}
                       </div>
-
-                      <div style={{ marginTop: 3 }}>
-                        {isScheduled && dateInfo ? (
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'baseline',
-                              gap: 8,
-                            }}
-                          >
-                            <span
-                              style={{
-                                fontSize: 16,
-                                fontWeight: 800,
-                                color: '#15803d',
-                              }}
-                            >
-                              {dateInfo.dayName}, {dateInfo.formatted}
-                            </span>
-                            {canEdit && (
-                              <Button
-                                type="link"
-                                size="small"
-                                danger
-                                icon={<CloseCircleOutlined />}
-                                onClick={() =>
-                                  void handleUpdateFollowUpDate(null, '')
-                                }
-                                style={{
-                                  padding: 0,
-                                  height: 'auto',
-                                  fontSize: 12,
-                                  marginLeft: 6,
-                                }}
-                              >
-                                Hủy hẹn
-                              </Button>
-                            )}
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: 12, color: '#64748b' }}>
-                            Chọn nhanh khoảng thời gian bên phải hoặc chọn ngày
-                            cụ thể để hẹn thai phụ tái khám
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cột phải: Bộ nút chọn nhanh tiện lợi cho bác sĩ */}
-                  {canEdit && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: '#475569',
-                          marginRight: 2,
-                        }}
-                      >
-                        Chọn nhanh:
+                    ) : (
+                      <span style={{ fontSize: 12, color: '#64748b' }}>
+                        Chọn nhanh khoảng thời gian bên phải hoặc chọn ngày
+                        cụ thể để hẹn thai phụ tái khám
                       </span>
-                      <Button
-                        size="small"
-                        type={diffDays === 7 ? 'primary' : 'default'}
-                        onClick={() => void handleUpdateFollowUpDate(7)}
-                        style={{
-                          borderRadius: 6,
-                          fontSize: 12.5,
-                          fontWeight: 600,
-                          backgroundColor:
-                            diffDays === 7 ? '#16a34a' : undefined,
-                          borderColor: diffDays === 7 ? '#16a34a' : undefined,
-                        }}
-                      >
-                        + 1 tuần
-                      </Button>
-                      <Button
-                        size="small"
-                        type={diffDays === 14 ? 'primary' : 'default'}
-                        onClick={() => void handleUpdateFollowUpDate(14)}
-                        style={{
-                          borderRadius: 6,
-                          fontSize: 12.5,
-                          fontWeight: 600,
-                          backgroundColor:
-                            diffDays === 14 ? '#16a34a' : undefined,
-                          borderColor: diffDays === 14 ? '#16a34a' : undefined,
-                        }}
-                      >
-                        + 2 tuần
-                      </Button>
-                      <Button
-                        size="small"
-                        type={diffDays === 28 ? 'primary' : 'default'}
-                        onClick={() => void handleUpdateFollowUpDate(28)}
-                        style={{
-                          borderRadius: 6,
-                          fontSize: 12.5,
-                          fontWeight: 600,
-                          backgroundColor:
-                            diffDays === 28 ? '#16a34a' : undefined,
-                          borderColor: diffDays === 28 ? '#16a34a' : undefined,
-                        }}
-                      >
-                        + 4 tuần
-                      </Button>
-
-                      <Divider
-                        type="vertical"
-                        style={{ margin: '0 4px', height: 20 }}
-                      />
-
-                      <DatePicker
-                        placeholder="Chọn ngày cụ thể"
-                        size="small"
-                        format="DD/MM/YYYY"
-                        allowClear={true}
-                        onChange={(date) => {
-                          void handleUpdateFollowUpDate(
-                            null,
-                            date ? date.format('YYYY-MM-DD') : '',
-                          );
-                        }}
-                        value={followUpDateStr ? dayjs(followUpDateStr) : null}
-                        style={{ width: 145, borderRadius: 6 }}
-                      />
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              );
-            })()}
-          </div>
-        </div>
+              </div>
+
+              {/* Cột phải: Bộ nút chọn nhanh tiện lợi cho bác sĩ */}
+              {canEdit && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#475569',
+                      marginRight: 2,
+                    }}
+                  >
+                    Chọn nhanh:
+                  </span>
+                  <Button
+                    size="small"
+                    type={diffDays === 7 ? 'primary' : 'default'}
+                    onClick={() => void handleUpdateFollowUpDate(7)}
+                    style={{
+                      borderRadius: 6,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      backgroundColor:
+                        diffDays === 7 ? '#16a34a' : undefined,
+                      borderColor: diffDays === 7 ? '#16a34a' : undefined,
+                    }}
+                  >
+                    + 1 tuần
+                  </Button>
+                  <Button
+                    size="small"
+                    type={diffDays === 14 ? 'primary' : 'default'}
+                    onClick={() => void handleUpdateFollowUpDate(14)}
+                    style={{
+                      borderRadius: 6,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      backgroundColor:
+                        diffDays === 14 ? '#16a34a' : undefined,
+                      borderColor: diffDays === 14 ? '#16a34a' : undefined,
+                    }}
+                  >
+                    + 2 tuần
+                  </Button>
+                  <Button
+                    size="small"
+                    type={diffDays === 28 ? 'primary' : 'default'}
+                    onClick={() => void handleUpdateFollowUpDate(28)}
+                    style={{
+                      borderRadius: 6,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      backgroundColor:
+                        diffDays === 28 ? '#16a34a' : undefined,
+                      borderColor: diffDays === 28 ? '#16a34a' : undefined,
+                    }}
+                  >
+                    + 4 tuần
+                  </Button>
+
+                  <Divider
+                    type="vertical"
+                    style={{ margin: '0 4px', height: 20 }}
+                  />
+
+                  <DatePicker
+                    placeholder="Chọn ngày cụ thể"
+                    size="small"
+                    format="DD/MM/YYYY"
+                    allowClear={true}
+                    onChange={(date) => {
+                      void handleUpdateFollowUpDate(
+                        null,
+                        date ? date.format('YYYY-MM-DD') : '',
+                      );
+                    }}
+                    value={followUpDateStr ? dayjs(followUpDateStr) : null}
+                    style={{ width: 145, borderRadius: 6 }}
+                  />
+                </div>
+              )}
+            </section>
+          );
+        })()}
       </div>
 
       {/* ─── MODAL THÊM THUỐC ─── */}
@@ -1683,17 +1396,18 @@ export function DoctorClinicalOrders({
       <Modal
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FormOutlined style={{ color: '#7c3aed' }} />
-            <span>Thêm Lời Dặn Chăm Sóc Thai Kỳ Riêng</span>
+            <FormOutlined aria-hidden="true" style={{ color: '#7c3aed' }} />
+            <span>{editingAdvice ? 'Sửa dặn dò' : 'Thêm dặn dò'}</span>
           </div>
         }
         open={customPlanModalOpen}
         onCancel={() => setCustomPlanModalOpen(false)}
         onOk={() => customPlanForm.submit()}
-        okText="Thêm dặn dò"
+        okText={editingAdvice ? 'Lưu thay đổi' : 'Thêm dặn dò'}
         cancelText="Hủy"
         confirmLoading={savingPlan}
-        width={560}
+        width={650}
+        forceRender
       >
         <Form
           form={customPlanForm}
@@ -1705,7 +1419,7 @@ export function DoctorClinicalOrders({
             name="title"
             label="Tiêu đề lời dặn"
             rules={[
-              { required: true, message: 'Vui lòng nhập tiêu đề lời dặn' },
+              { required: true, whitespace: true, message: 'Vui lòng nhập tiêu đề lời dặn' },
             ]}
           >
             <Input placeholder="VD: Chế độ nghỉ ngơi dưỡng thai; Hạn chế ngồi xổm..." />
@@ -1715,7 +1429,7 @@ export function DoctorClinicalOrders({
             name="description"
             label="Nội dung chi tiết lời dặn của bác sĩ"
             rules={[
-              { required: true, message: 'Vui lòng nhập nội dung chi tiết' },
+              { required: true, whitespace: true, message: 'Vui lòng nhập nội dung chi tiết' },
             ]}
           >
             <Input.TextArea

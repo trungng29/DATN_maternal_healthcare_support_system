@@ -32,13 +32,18 @@ Tạo từ root `.env.example`:
 
 ```env
 FRONTEND_PORT=3000
-VITE_API_BASE_URL=http://localhost:8080
+VITE_API_BASE_URL=http://127.0.0.1:8080
+VITE_REALTIME_BASE_URL=http://127.0.0.1:8081
 ```
+
+Với Docker Compose chạy trên máy, cổng 8081 dành cho kết nối cập nhật trực tiếp.
+Cổng này dùng chung gateway và giúp các kết nối mở lâu không chặn API tải dữ liệu
+trên cổng 8080. Khi dùng gateway khác, để trống `VITE_REALTIME_BASE_URL` để dùng chung URL API.
 
 Frontend chạy trong browser nên `VITE_API_BASE_URL` nên là URL browser truy cập được, thường là Kong:
 
 ```text
-http://localhost:8080
+http://127.0.0.1:8080
 ```
 
 ## Chạy local

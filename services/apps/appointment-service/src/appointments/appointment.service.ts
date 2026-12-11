@@ -14,6 +14,7 @@ import { AppointmentDependencyGateway } from './dependency.gateway';
 import { presentAppointment, presentHold } from './presenter';
 import type {
   AppointmentListDto,
+  PatientHistoryDto,
   CreateAppointmentDto,
   CreateHoldDto,
   DoctorOccupancyDto,
@@ -931,11 +932,21 @@ export class AppointmentDomainService {
         auth.userId,
         this.ctx(auth),
       );
-      if (!resolved.found || resolved.doctorId !== x.assignedDoctorId)
+      if (!resolved.found || !resolved.doctorId || resolved.doctorId !== x.assignedDoctorId)
         this.fail(404, 'APPOINTMENT_NOT_FOUND', 'Not found');
     } else if (auth) await this.authorizePatient(x.patientId, auth);
     return presentAppointment(x);
   }
+
+  async getPatientAvatar(id: string, auth: PublicAuthContext) {
+    if (auth.role !== 'DOCTOR') this.fail(403, 'FORBIDDEN', 'Doctor only');
+    const appointment = await this.get(id, auth);
+    const { content } = await this.deps.readPatientAvatar(appointment.patientId, this.ctx(auth));
+    if (!content?.length)
+      this.fail(404, 'PATIENT_AVATAR_NOT_FOUND', 'Patient avatar not found');
+    return content;
+  }
+
   async list(q: AppointmentListDto, auth: PublicAuthContext) {
     let patientId = q.patientId;
     let doctorId = q.doctorId;
@@ -1007,6 +1018,38 @@ export class AppointmentDomainService {
           : {}),
       })),
       nextPageToken: rows.length > (q.limit ?? 20) ? items.at(-1)?.id : null,
+    };
+  }
+
+  async patientHistory(q: PatientHistoryDto, auth: PublicAuthContext) {
+    if (auth.role !== 'DOCTOR') this.fail(403, 'FORBIDDEN', 'Doctor only');
+    const resolved = await this.deps.doctorByAccount(auth.userId, this.ctx(auth));
+    if (!resolved.found || !resolved.doctorId)
+      this.fail(403, 'DOCTOR_PROFILE_NOT_FOUND', 'Doctor profile not found');
+
+    // Doctors may see a patient's completed visit history only while working
+    // on an appointment for that same patient assigned to their own account.
+    const activeContext = await this.db.appointment.findFirst({
+      where: {
+        id: q.contextAppointmentId,
+        patientId: q.patientId,
+        assignedDoctorId: resolved.doctorId,
+        status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
+      },
+      select: { id: true },
+    });
+    if (!activeContext) this.fail(403, 'FORBIDDEN', 'Patient history access denied');
+
+    const rows = await this.db.appointment.findMany({
+      where: { patientId: q.patientId, status: AppointmentStatus.COMPLETED },
+      orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
+      take: (q.limit ?? 100) + 1,
+      ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
+    });
+    const items = rows.slice(0, q.limit ?? 100);
+    return {
+      items: items.map(presentAppointment),
+      nextPageToken: rows.length > (q.limit ?? 100) ? items.at(-1)?.id : null,
     };
   }
   async cancel(

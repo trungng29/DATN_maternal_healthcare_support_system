@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
+import { API_BASE_URL } from './apiUrls';
 
 interface ErrorPayload {
   message?: string | string[];
@@ -24,25 +23,51 @@ export async function apiRequest<T>(
   init: RequestInit = {},
   accessToken?: string,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      ...(init.body && !(typeof FormData !== 'undefined' && init.body instanceof FormData)
-        ? { 'Content-Type': 'application/json' }
-        : {}),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      ...(init.headers ?? {}),
-    },
-  });
+  const method = init.method?.toUpperCase() ?? 'GET';
+  const isAuthRequest = /^\/auth\/(?:me|login|refresh)(?:\?|$)/.test(path);
+  const timeout = isAuthRequest || method === 'GET' || method === 'HEAD'
+    ? AbortSignal.timeout(isAuthRequest ? 8000 : 15000)
+    : undefined;
+  const signal = timeout && init.signal
+    ? AbortSignal.any([init.signal, timeout])
+    : timeout ?? init.signal;
 
-  if (response.status === 204) return undefined as T;
-  const contentType = response.headers.get('content-type') ?? '';
-  const payload =
-    response.ok && contentType.includes('application/pdf')
+  let response: Response;
+  let payload: ErrorPayload | T | Blob | string | null;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      signal,
+      headers: {
+        ...(init.body && !(typeof FormData !== 'undefined' && init.body instanceof FormData)
+          ? { 'Content-Type': 'application/json' }
+          : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(init.headers ?? {}),
+      },
+    });
+
+    if (response.status === 204) return undefined as T;
+    const contentType = response.headers.get('content-type') ?? '';
+    payload = response.ok && contentType.includes('application/pdf')
       ? await response.blob()
       : contentType.includes('text/') || contentType.includes('csv')
       ? await response.text()
-      : ((await response.json().catch(() => null)) as ErrorPayload | T | null);
+      : await response.json().catch((error) => {
+          if (signal?.aborted) throw error;
+          return null;
+        });
+  } catch (error) {
+    if (timeout?.aborted && signal?.reason === timeout.reason) {
+      throw new ApiError(
+        'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+        504,
+        'REQUEST_TIMEOUT',
+      );
+    }
+    throw error;
+  }
+
   if (!response.ok) {
     const body = payload as ErrorPayload | null;
     const nested = typeof body?.error === 'object' ? body.error : undefined;

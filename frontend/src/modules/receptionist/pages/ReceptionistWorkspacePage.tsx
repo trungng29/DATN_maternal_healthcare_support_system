@@ -55,6 +55,7 @@ import {
 } from '../../../services/vnpayReturn';
 import { AppointmentDrawer } from '../components/AppointmentDrawer';
 import { AppointmentTable } from '../components/AppointmentTable';
+import { PatientCard } from '../components/PatientCard';
 import { PatientSearchBar } from '../components/PatientSearchBar';
 import { SearchResults } from '../components/SearchResults';
 import { StatsStrip } from '../components/StatsStrip';
@@ -136,6 +137,9 @@ function Desk() {
     () => vnpayReturnContext?.page.source as AppointmentSource | undefined,
   );
   const [openId, setOpenId] = useState<string | null>(null);
+  const [tableAppointment, setTableAppointment] = useState<DeskAppointment | null>(
+    () => vnpayReturnContext?.page.appointmentDetail ? vnpayReturnContext.appointment : null,
+  );
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [shiftReload, setShiftReload] = useState(0);
@@ -254,92 +258,28 @@ function Desk() {
       setReload((n) => n + 1);
     },
     onAppointmentUpdate: (evt) => {
-      // 1. Cập nhật bảng rows chính
-      setRows((cur) =>
-        cur.map((a) => {
-          if (a.id === evt.appointmentId) {
-            return {
-              ...a,
-              status: (evt.status as AppointmentStatus) || a.status,
-              startedAt:
-                evt.status === 'IN_CLINICAL_CARE'
-                  ? evt.clinicalStartedAt ||
-                    a.startedAt ||
-                    new Date().toISOString()
-                  : evt.clinicalStartedAt || a.startedAt,
-              completedAt:
-                evt.status === 'COMPLETED'
-                  ? evt.completedAt || a.completedAt || new Date().toISOString()
-                  : evt.completedAt || a.completedAt,
-              queueCode: evt.ticketCode || a.queueCode,
-              roomCode: evt.roomCode || a.roomCode,
-              roomName: evt.roomName || a.roomName,
-              updatedAt: evt.updatedAt || a.updatedAt,
-            };
-          }
-          return a;
-        }),
-      );
-
-      // 2. Cập nhật kết quả tìm kiếm bệnh nhân (SearchResults / PatientCard) tức thì
-      setSearch((cur) => {
-        if (!cur) return null;
+      const updateAppointment = (appointment: DeskAppointment): DeskAppointment => {
+        if (appointment.id !== evt.appointmentId) return appointment;
         return {
-          ...cur,
-          appointments: cur.appointments.map((a) => {
-            if (a.id === evt.appointmentId) {
-              return {
-                ...a,
-                status: (evt.status as AppointmentStatus) || a.status,
-                startedAt:
-                  evt.status === 'IN_CLINICAL_CARE'
-                    ? evt.clinicalStartedAt ||
-                      a.startedAt ||
-                      new Date().toISOString()
-                    : evt.clinicalStartedAt || a.startedAt,
-                completedAt:
-                  evt.status === 'COMPLETED'
-                    ? evt.completedAt ||
-                      a.completedAt ||
-                      new Date().toISOString()
-                    : evt.completedAt || a.completedAt,
-                queueCode: evt.ticketCode || a.queueCode,
-                roomCode: evt.roomCode || a.roomCode,
-                roomName: evt.roomName || a.roomName,
-                updatedAt: evt.updatedAt || a.updatedAt,
-              };
-            }
-            return a;
-          }),
+          ...appointment,
+          status: (evt.status as AppointmentStatus) || appointment.status,
+          startedAt: evt.clinicalStartedAt || appointment.startedAt ||
+            (evt.status === 'IN_CLINICAL_CARE' ? new Date().toISOString() : undefined),
+          completedAt: evt.completedAt || appointment.completedAt ||
+            (evt.status === 'COMPLETED' ? new Date().toISOString() : undefined),
+          queueCode: evt.ticketCode || appointment.queueCode,
+          roomCode: evt.roomCode || appointment.roomCode,
+          roomName: evt.roomName || appointment.roomName,
+          updatedAt: evt.updatedAt || appointment.updatedAt,
         };
-      });
+      };
 
-      // 3. Cập nhật Drawer chi tiết nếu đang mở
-      setOpenAppointment((cur) => {
-        if (cur && cur.id === evt.appointmentId) {
-          return {
-            ...cur,
-            status: (evt.status as AppointmentStatus) || cur.status,
-            startedAt:
-              evt.status === 'IN_CLINICAL_CARE'
-                ? evt.clinicalStartedAt ||
-                  cur.startedAt ||
-                  new Date().toISOString()
-                : evt.clinicalStartedAt || cur.startedAt,
-            completedAt:
-              evt.status === 'COMPLETED'
-                ? evt.completedAt || cur.completedAt || new Date().toISOString()
-                : evt.completedAt || cur.completedAt,
-            queueCode: evt.ticketCode || cur.queueCode,
-            roomCode: evt.roomCode || cur.roomCode,
-            roomName: evt.roomName || cur.roomName,
-            updatedAt: evt.updatedAt || cur.updatedAt,
-          };
-        }
-        return cur;
-      });
+      setRows((current) => current.map(updateAppointment));
+      setSearch((current) => current && { ...current, appointments: current.appointments.map(updateAppointment) });
+      setOpenAppointment((current) => current && updateAppointment(current));
+      setTableAppointment((current) => current && updateAppointment(current));
 
-      // 4. Đồng bộ hóa đơn phát sinh & trạng thái thanh toán in-place tức thì
+      // Đồng bộ hóa đơn phát sinh & trạng thái thanh toán in-place tức thì
       if (
         evt.eventType === 'appointment.order_created' ||
         evt.eventType === 'appointment.order_deleted' ||
@@ -399,6 +339,9 @@ function Desk() {
               };
             });
             setOpenAppointment((cur) =>
+              cur && isMatch(cur) ? updateInvoicesInApp(cur) : cur,
+            );
+            setTableAppointment((cur) =>
               cur && isMatch(cur) ? updateInvoicesInApp(cur) : cur,
             );
 
@@ -548,6 +491,16 @@ function Desk() {
 
   const [openAppointment, setOpenAppointment] =
     useState<DeskAppointment | null>(null);
+  const selectedTableAppointment = tableAppointment
+    ? rows.find((appointment) => appointment.id === tableAppointment.id) ?? tableAppointment
+    : null;
+  const selectedTablePatient = selectedTableAppointment
+    ? allPatients[selectedTableAppointment.patientId] ?? {
+        id: selectedTableAppointment.patientId,
+        fullName: 'Bệnh nhân',
+        emergencyContacts: [],
+      }
+    : null;
 
   const handleOpenAppointment = (a: DeskAppointment) => {
     setOpenAppointment(a);
@@ -564,6 +517,7 @@ function Desk() {
 
   const replace = (n: DeskAppointment) => {
     setRows((cur) => cur.map((a) => (a.id === n.id ? n : a)));
+    setTableAppointment((current) => current?.id === n.id ? n : current);
     setSearch((cur) =>
       cur
         ? {
@@ -731,7 +685,7 @@ function Desk() {
         invoiceId: invoice.id,
         appointment: a,
         patient: allPatients[a.patientId],
-        page: { room, date: dateStr, status, source, query: trimmed },
+        page: { room, date: dateStr, status, source, query: trimmed, appointmentDetail: tableAppointment?.id === a.id },
       };
       window.sessionStorage.setItem(
         PENDING_VNPAY_RETURN_KEY,
@@ -770,60 +724,35 @@ function Desk() {
     }
   };
 
-  const handleOpenPatientDetail = async (a: DeskAppointment) => {
-    if (!catalog) return;
-    setSearching(true);
-    setTargetAppointmentId(a.id);
-    try {
-      const res = await loadPatientWorkspace(request, catalog, a.patientId);
-      const existing = res.appointments ?? [];
-      const hasClicked = existing.some(
-        (item) => item.id === a.id || item.code === a.code,
-      );
-      const allAppts = hasClicked ? existing : [a, ...existing];
-
-      const patient = res.found[0] ||
-        allPatients[a.patientId] || {
-          id: a.patientId,
-          fullName: 'Bệnh nhân',
-          emergencyContacts: [],
-        };
-
-      const finalRes = {
-        found: [patient],
-        patients: { [patient.id]: patient, ...res.patients },
-        appointments: allAppts,
-      };
-
-      skipSearchRef.current = true;
-      setSearch(finalRes);
-      setQuery(patient.phone || patient.fullName);
-    } catch (err) {
-      console.error('Lỗi khi mở hồ sơ bệnh nhân:', err);
-      const p = allPatients[a.patientId] || {
-        id: a.patientId,
-        fullName: 'Bệnh nhân',
-        emergencyContacts: [],
-      };
-      const patientApps = rows.filter((item) => item.patientId === a.patientId);
-      const hasClicked = patientApps.some((item) => item.id === a.id);
-      const allAppts = hasClicked ? patientApps : [a, ...patientApps];
-
-      skipSearchRef.current = true;
-      setSearch({
-        found: [p],
-        patients: { [p.id]: p },
-        appointments: allAppts,
-      });
-      setQuery(p.phone || p.fullName);
-    } finally {
-      setSearching(false);
+  const handleOpenTableAppointment = (appointment: DeskAppointment) => {
+    setTableAppointment(appointment);
+    if (!allPatients[appointment.patientId]?.isFullProfile) {
+      void fetchPatientDetails(request, appointment.patientId).then((patient) => {
+        if (patient) setPatients((current) => ({ ...current, [patient.id]: patient }));
+      }).catch((error) => message.error(errText(error)));
     }
+  };
+
+  const handlePatientUpdated = (updated: DeskPatient) => {
+    message.success('Đã cập nhật thông tin bệnh nhân thành công!');
+    setPatients((prev) => ({ ...prev, [updated.id]: updated }));
+    setSearch((prev) => prev ? {
+      ...prev,
+      found: prev.found.map((patient) => patient.id === updated.id ? updated : patient),
+      patients: { ...prev.patients, [updated.id]: updated },
+    } : prev);
+  };
+
+  const handleAppointmentUpdated = (updated: DeskAppointment) => {
+    message.success('Đã dời lịch khám thành công!');
+    replace(updated);
+    setReload((value) => value + 1);
   };
 
   const clear = useCallback(() => {
     caseSelectionSequence.current++;
     setWorkCase(null);
+    setTableAppointment(null);
     setQuery('');
     setTargetAppointmentId(null);
     setSearch(null);
@@ -832,6 +761,7 @@ function Desk() {
 
   const openWorkCase = async (item: ReceptionWorkItem) => {
     const sequence = ++caseSelectionSequence.current;
+    setTableAppointment(null);
     setWorkCase(item);
     setSearch(null);
     setTargetAppointmentId(item.appointmentId);
@@ -867,7 +797,13 @@ function Desk() {
           <div className="reception-desk-header-actions">
             <div className="reception-desk-header-search">
               <PatientSearchBar
-                onSearch={value => { caseSelectionSequence.current++; setWorkCase(null); setQuery(value); }}
+                onSearch={value => {
+                  caseSelectionSequence.current++;
+                  setWorkCase(null);
+                  setTargetAppointmentId(null);
+                  setTableAppointment(null);
+                  setQuery(value);
+                }}
                 resetSignal={resetSignal}
                 value={query}
               />
@@ -906,7 +842,32 @@ function Desk() {
           />
         )}
 
-        {trimmed.length >= 2 ? (
+        {selectedTableAppointment && selectedTablePatient ? (
+          <>
+            <div>
+              <Button icon={<LeftOutlined />} onClick={() => setTableAppointment(null)}>
+                Về bảng lịch hẹn
+              </Button>
+            </div>
+            <PatientCard
+              key={selectedTableAppointment.id}
+              patient={selectedTablePatient}
+              patients={allPatients}
+              appointments={[selectedTableAppointment]}
+              catalog={catalog}
+              busy={busy}
+              singleAppointment
+              onWorkUpdated={replace}
+              autoPrintAppointment={vnpayPrintAppointment?.id === selectedTableAppointment.id ? vnpayPrintAppointment : null}
+              onCheckIn={checkIn}
+              onCancel={cancel}
+              onCollect={collect}
+              onPrint={(w) => message.info(`Đang gửi lệnh in ${w}...`)}
+              onPatientUpdated={handlePatientUpdated}
+              onAppointmentUpdated={handleAppointmentUpdated}
+            />
+          </>
+        ) : trimmed.length >= 2 ? (
           searching || !search ? (
             <Skeleton active paragraph={{ rows: 6 }} />
           ) : (
@@ -927,26 +888,8 @@ function Desk() {
               onCollect={collect}
               onPrint={(w) => message.info(`Đang gửi lệnh in ${w}...`)}
               onClear={clear}
-              onPatientUpdated={(updated) => {
-                message.success('Đã cập nhật thông tin bệnh nhân thành công!');
-                setPatients((prev) => ({ ...prev, [updated.id]: updated }));
-                setSearch((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        found: prev.found.map((p) =>
-                          p.id === updated.id ? updated : p,
-                        ),
-                        patients: { ...prev.patients, [updated.id]: updated },
-                      }
-                    : prev,
-                );
-              }}
-              onAppointmentUpdated={(updated) => {
-                message.success('Đã dời lịch khám thành công!');
-                replace(updated);
-                setReload((n) => n + 1);
-              }}
+              onPatientUpdated={handlePatientUpdated}
+              onAppointmentUpdated={handleAppointmentUpdated}
             />
           )
         ) : (
@@ -1047,8 +990,8 @@ function Desk() {
                       )}
                     </div>
                   )}
-                  onOpen={handleOpenPatientDetail}
-                  onOpenPatient={handleOpenPatientDetail}
+                  onOpen={handleOpenTableAppointment}
+                  onOpenPatient={handleOpenTableAppointment}
                   onCheckIn={checkIn}
                 />
               )}
@@ -1061,7 +1004,7 @@ function Desk() {
         open={walkInOpen}
         catalog={catalog}
         request={request}
-        initialPatient={search?.found?.[0] || null}
+        initialPatient={selectedTablePatient || search?.found?.[0] || null}
         initialContext={walkInContext}
         onCancel={() => setWalkInOpen(false)}
         onSubmit={handleCreateWalkIn}

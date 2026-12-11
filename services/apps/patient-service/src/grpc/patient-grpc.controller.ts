@@ -1,12 +1,15 @@
 import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
-import { ServiceCallers, ServiceJwtGuard, ServiceScopes } from '@platform';
+import { ProfileImageStorage, ServiceCallers, ServiceJwtGuard, ServiceScopes } from '@platform';
 import { PatientsService } from '../patients/patients.service';
 
 @Controller()
 @UseGuards(ServiceJwtGuard)
 export class PatientGrpcController {
-  constructor(private readonly patients: PatientsService) {}
+  constructor(
+    private readonly patients: PatientsService,
+    private readonly images: ProfileImageStorage,
+  ) {}
 
   @GrpcMethod('PatientInternalService', 'ResolveNotificationAccount')
   @ServiceCallers('notification-service')
@@ -72,6 +75,16 @@ export class PatientGrpcController {
         request.purpose ?? 'CLINICAL',
       ),
     };
+  }
+
+  @GrpcMethod('PatientInternalService', 'ReadPatientAvatar')
+  @ServiceCallers('appointment-service')
+  @ServiceScopes('patient:avatar:read')
+  async readPatientAvatar(request: { patientId: string }) {
+    const ownerId = await this.patients.getAvatarOwnerId(request.patientId);
+    if (!ownerId) return {};
+    const content = await this.images.read(this.images.fixedKey('patients', ownerId));
+    return content ? { content } : {};
   }
 
   @GrpcMethod('PatientInternalService', 'SearchPatients')

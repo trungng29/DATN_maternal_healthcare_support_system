@@ -29,6 +29,7 @@ import {
   ReasonVersionDto,
   RescheduleDto,
   SlotQueryDto,
+  PatientHistoryDto,
 } from './dto';
 
 @Controller()
@@ -180,6 +181,11 @@ export class AppointmentController {
     return this.service.list(q, a);
   }
 
+  @Get('appointments/patient-history')
+  patientHistory(@Query() q: PatientHistoryDto, @CurrentAuth() a: PublicAuthContext) {
+    return this.service.patientHistory(q, a);
+  }
+
   @Get('doctor-occupancy')
   occupancy(
     @Query() q: DoctorOccupancyDto,
@@ -191,6 +197,21 @@ export class AppointmentController {
   @Get('appointments/:id')
   get(@Param('id') id: string, @CurrentAuth() a: PublicAuthContext) {
     return this.service.get(id, a);
+  }
+
+  @Get('appointments/:id/patient-avatar')
+  async patientAvatar(
+    @Param('id') id: string,
+    @CurrentAuth() auth: PublicAuthContext,
+    @Res() response: Response,
+  ) {
+    const content = await this.service.getPatientAvatar(id, auth);
+    response.set({
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    response.send(content);
   }
 
   @Post('appointments/:id/cancel')

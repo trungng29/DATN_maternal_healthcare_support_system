@@ -394,3 +394,113 @@
   color: #7c3aed;
   transform: translateY(-1px);
 }
+
+.care-plan-actions .ant-btn {
+  height: 32px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+.clinical-add-action-button {
+  height: 32px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.care-plan-actions .care-plan-template-trigger {
+  border-color: #d9d1ee;
+  background: #f7f4fc;
+  color: #553890;
+}
+
+.care-plan-actions .care-plan-template-trigger:hover,
+.care-plan-actions .care-plan-template-trigger[aria-expanded='true'] {
+  border-color: #bca9e2;
+  background: #f0eafb;
+  color: #48267e;
+}
+
+.care-plan-chevron { font-size: 10px; }
+
+.care-template-menu .ant-dropdown-menu {
+  width: min(310px, calc(100vw - 24px));
+  max-height: min(420px, 65vh);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.care-template-menu .ant-dropdown-menu-item-group-title {
+  color: #52657d;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.care-template-option {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: normal;
+}
+
+.care-template-added {
+  align-self: center;
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.care-advice-list {
+  display: grid;
+  gap: 8px;
+}
+
+.care-advice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.care-advice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.care-advice-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.care-follow-up-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 720px) {
+  .plans-column .orders-card-header { flex-wrap: wrap; }
+  .care-plan-actions { flex: 1 1 100%; flex-wrap: wrap; }
+  .care-plan-actions .ant-btn {
+    gap: 5px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .care-plan-actions .clinical-add-action-button {
+    height: 32px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .care-plan-template-trigger .ant-btn-icon:has(.anticon-file-text) { display: none; }
+}

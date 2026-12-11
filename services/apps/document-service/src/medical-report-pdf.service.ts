@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { Content, ContentText, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { createRequire } from 'node:module';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -18,7 +20,6 @@ export interface MedicalReportData {
   patientName: string;
   patientDob?: string;
   patientAge?: number | string;
-  patientGender?: string;
   patientPhone?: string;
   patientNationalId?: string;
   patientAddress?: string;
@@ -76,6 +77,50 @@ export interface MedicalReportData {
   finalizedAt?: string;
 }
 
+// The service image packages the same symbol used by PortalBrand in the frontend.
+const logoPath = path.join(process.cwd(), 'assets', 'brand', 'logo-symbol-ui.png');
+
+const orderStatuses: Record<string, string> = {
+  ORDERED: 'Đã chỉ định',
+  IN_PROGRESS: 'Đang thực hiện',
+  PERFORMED: 'Chờ kết quả',
+  RESULT_AVAILABLE: 'Đã có kết quả',
+  VERIFIED: 'Đã có kết quả',
+  COMPLETED: 'Đã có kết quả',
+  CANCELLED: 'Đã hủy',
+};
+
+function formatBirthDate(value?: string) {
+  const date = value?.trim();
+  if (!date) return '—';
+
+  // Keep the recorded calendar date, including for ISO timestamps.
+  const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(date);
+  if (isoDate) return `${isoDate[3]}/${isoDate[2]}/${isoDate[1]}`;
+
+  const localDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date);
+  return localDate
+    ? `${localDate[1].padStart(2, '0')}/${localDate[2].padStart(2, '0')}/${localDate[3]}`
+    : '—';
+}
+
+function formatPhone(value?: string) {
+  return value?.trim().replace(/^(?:\+84|0084)[\s.-]*([1-9](?:[\s.-]*\d){8,9})$/, '0$1') || '—';
+}
+
+function section(text: string): ContentText {
+  return { text, font: 'BeVietnamPro', bold: true, fontSize: 10.5, margin: [0, 8, 0, 4], headlineLevel: 1 };
+}
+
+const printTableLayout = {
+  hLineWidth: () => 0.35,
+  vLineWidth: () => 0.35,
+  paddingLeft: () => 5,
+  paddingRight: () => 5,
+  paddingTop: () => 3,
+  paddingBottom: () => 3,
+};
+
 @Injectable()
 export class MedicalReportPdfService {
   private isFontConfigured = false;
@@ -83,17 +128,9 @@ export class MedicalReportPdfService {
   private configureFonts() {
     if (this.isFontConfigured) return;
 
-    let fontDir = '';
-    try {
-      const resolved = require.resolve('pdfmake/fonts/Roboto/Roboto-Regular.ttf');
-      fontDir = path.dirname(resolved);
-    } catch {
-      if (fs.existsSync('/app/node_modules/pdfmake/fonts/Roboto')) {
-        fontDir = '/app/node_modules/pdfmake/fonts/Roboto';
-      } else {
-        fontDir = path.join(process.cwd(), 'node_modules/pdfmake/fonts/Roboto');
-      }
-    }
+    const runtimeRequire = createRequire(path.join(process.cwd(), 'package.json'));
+    const fontDir = path.dirname(runtimeRequire.resolve('pdfmake/fonts/Roboto/Roboto-Regular.ttf'));
+    const brandFontDir = path.join(process.cwd(), 'assets', 'fonts');
 
     pdfmake.setFonts({
       Roboto: {
@@ -101,6 +138,12 @@ export class MedicalReportPdfService {
         bold: path.join(fontDir, 'Roboto-Medium.ttf'),
         italics: path.join(fontDir, 'Roboto-Italic.ttf'),
         bolditalics: path.join(fontDir, 'Roboto-MediumItalic.ttf'),
+      },
+      BeVietnamPro: {
+        normal: path.join(brandFontDir, 'BeVietnamPro-Regular.ttf'),
+        bold: path.join(brandFontDir, 'BeVietnamPro-Bold.ttf'),
+        italics: path.join(brandFontDir, 'BeVietnamPro-Regular.ttf'),
+        bolditalics: path.join(brandFontDir, 'BeVietnamPro-Bold.ttf'),
       },
     });
 
@@ -110,399 +153,270 @@ export class MedicalReportPdfService {
   async generateReportPdf(data: MedicalReportData): Promise<Buffer> {
     this.configureFonts();
 
-    // 1. Chuẩn bị bảng sinh hiệu
-    const vitals = data.vitals || {};
-    const vitalsTableBody = [
-      [
-        { text: 'Huyết áp', bold: true, alignment: 'center', fillColor: '#f8fafc' },
-        { text: 'Mạch / Nhịp tim', bold: true, alignment: 'center', fillColor: '#f8fafc' },
-        { text: 'Nhiệt độ', bold: true, alignment: 'center', fillColor: '#f8fafc' },
-        { text: 'Chiều cao', bold: true, alignment: 'center', fillColor: '#f8fafc' },
-        { text: 'Cân nặng', bold: true, alignment: 'center', fillColor: '#f8fafc' },
-        { text: 'Chỉ số BMI', bold: true, alignment: 'center', fillColor: '#f8fafc' },
-      ],
-      [
-        { text: vitals.bloodPressure || '—', alignment: 'center' },
-        { text: vitals.heartRate || '—', alignment: 'center' },
-        { text: vitals.temperature || '—', alignment: 'center' },
-        { text: vitals.height ? (String(vitals.height).includes('cm') ? String(vitals.height) : `${vitals.height} cm`) : '—', alignment: 'center' },
-        { text: vitals.weight ? (String(vitals.weight).includes('kg') ? String(vitals.weight) : `${vitals.weight} kg`) : '—', alignment: 'center' },
-        { text: vitals.bmi || '—', alignment: 'center', bold: true, color: '#0B5CAD' },
-      ],
+    const logo = await fs.promises.readFile(logoPath);
+    const patientName = data.patientName.toUpperCase();
+    const vitals = data.vitals ?? {};
+    const vitalsHeadings = ['Huyết áp', 'Mạch / Nhịp tim', 'Nhiệt độ', 'Chiều cao', 'Cân nặng', 'Chỉ số BMI'];
+    const vitalsValues = [
+      vitals.bloodPressure,
+      vitals.heartRate,
+      vitals.temperature,
+      vitals.height && (String(vitals.height).includes('cm') ? String(vitals.height) : `${vitals.height} cm`),
+      vitals.weight && (String(vitals.weight).includes('kg') ? String(vitals.weight) : `${vitals.weight} kg`),
+      vitals.bmi,
     ];
 
-    // 2. Chuẩn bị bảng chỉ định cận lâm sàng (nếu có)
-    const hasOrders = Array.isArray(data.clinicalOrders) && data.clinicalOrders.length > 0;
-    const ordersTableBody = hasOrders
-      ? [
-          [
-            { text: 'STT', bold: true, alignment: 'center', width: 30, fillColor: '#f8fafc' },
-            { text: 'Tên dịch vụ cận lâm sàng', bold: true, fillColor: '#f8fafc' },
-            { text: 'Phân loại', bold: true, width: 100, fillColor: '#f8fafc' },
-            { text: 'Trạng thái / Đánh giá sơ bộ', bold: true, width: 140, fillColor: '#f8fafc' },
-          ],
-          ...data.clinicalOrders!.map((ord, idx) => {
-            const hasResult =
-              ord.status === 'Đã có kết quả' ||
-              ord.status === 'VERIFIED' ||
-              ord.status === 'RESULT_AVAILABLE' ||
-              (ord.result && !ord.result.includes('Chờ kết quả'));
-            const resultText = hasResult
-              ? (ord.result && !ord.result.includes('Chờ kết quả') ? ord.result : 'Đã có kết quả (Bình thường)')
-              : (ord.result || ord.status || 'Đang thực hiện');
-            return [
-              { text: String(idx + 1).padStart(2, '0'), alignment: 'center' },
-              { text: ord.name, bold: true },
-              { text: ord.category || 'Cận lâm sàng', color: '#475569' },
-              {
-                text: resultText,
-                color: hasResult ? '#0f766e' : '#64748b',
-                bold: hasResult,
-              },
-            ];
-          }),
-        ]
-      : [];
+    const orders = data.clinicalOrders ?? [];
+    const medications = data.prescriptions ?? [];
+    const advice = data.careAdvice ?? [];
 
-    // 3. Chuẩn bị bảng đơn thuốc (nếu có)
-    const hasMeds = Array.isArray(data.prescriptions) && data.prescriptions.length > 0;
-    const medsTableBody = hasMeds
-      ? [
-          [
-            { text: 'STT', bold: true, alignment: 'center', width: 30, fillColor: '#f8fafc' },
-            { text: 'Tên thuốc & Hàm lượng', bold: true, fillColor: '#f8fafc' },
-            { text: 'Số lượng', bold: true, alignment: 'center', width: 70, fillColor: '#f8fafc' },
-            { text: 'Liều dùng & Hướng dẫn sử dụng cho thai phụ', bold: true, fillColor: '#f8fafc' },
-          ],
-          ...data.prescriptions!.map((med, idx) => [
-            { text: String(idx + 1).padStart(2, '0'), alignment: 'center' },
-            {
-              stack: [
-                { text: med.name, bold: true, color: '#0f172a' },
-                med.strength ? { text: med.strength, fontSize: 8.5, color: '#64748b' } : {},
-              ],
-            },
-            {
-              text: `${med.quantity} ${med.unit || 'viên'}`,
-              alignment: 'center',
-              bold: true,
-            },
-            {
-              stack: [
-                { text: `${med.dosage || '1 viên'} · ${med.frequency || '1 lần/ngày'}`, bold: true, color: '#0B5CAD' },
-                { text: med.instruction || 'Uống theo chỉ định của bác sĩ.', fontSize: 8.5, color: '#334155' },
-              ],
-            },
-          ]),
-        ]
-      : [];
-
-    // 4. Chuẩn bị danh sách dặn dò chăm sóc thai kỳ
-    const hasAdvice = Array.isArray(data.careAdvice) && data.careAdvice.length > 0;
-    const adviceList = hasAdvice
-      ? data.careAdvice!.map((adv) => ({
-          margin: [0, 2, 0, 4],
+    const docDefinition: TDocumentDefinitions = {
+      pageSize: 'A4',
+      pageMargins: [35, 30, 35, 38],
+      defaultStyle: { font: 'Roboto', fontSize: 9.5, color: '#000000', lineHeight: 1.18 },
+      images: { hospitalLogo: `data:image/png;base64,${logo.toString('base64')}` },
+      pageBreakBefore: (currentNode, nodeContainer) =>
+        currentNode.headlineLevel === 1 && nodeContainer.getFollowingNodesOnPage().length === 0,
+      content: [
+        {
+          columnGap: 14,
           columns: [
-            { text: '•', width: 14, bold: true, color: '#7c3aed' },
             {
+              width: '*',
               stack: [
                 {
-                  text: [
-                    adv.category && adv.category !== 'Chăm sóc thai kỳ' && adv.category !== '[Chăm sóc thai kỳ]'
-                      ? { text: `[${adv.category}] `, bold: true, color: '#0B5CAD' }
-                      : {},
-                    { text: adv.title, bold: true, color: '#0f172a' },
+                  columnGap: 8,
+                  columns: [
+                    { image: 'hospitalLogo', width: 37 },
+                    {
+                      font: 'BeVietnamPro',
+                      bold: true,
+                      margin: [0, 1, 0, 0],
+                      stack: [
+                        {
+                          text: [
+                            { text: 'TÂM AN', fontSize: 19, color: '#0b4f9c' },
+                            { text: '  HOSPITAL', fontSize: 9, characterSpacing: 0.7, color: '#e67e22' },
+                          ],
+                        },
+                        {
+                          text: [
+                            'Trọn vẹn yêu thương, vẹn toàn ',
+                            { text: 'yên tâm', color: '#e67e22', bold: true },
+                          ],
+                          fontSize: 8.5,
+                          color: '#475569',
+                        },
+                      ],
+                    },
                   ],
                 },
-                { text: adv.description, fontSize: 9, color: '#475569', margin: [0, 1, 0, 0] },
+                { text: 'Địa chỉ: Tòa nhà Bệnh viện Phụ sản Tâm An,\n45 Phố Yersin, Hai Bà Trưng, Hà Nội', margin: [0, 4, 0, 1] },
+                { text: [{ text: 'Hotline: ', bold: true }, '024 3999 8888'] },
+              ],
+            },
+            {
+              width: 216,
+              alignment: 'right',
+              stack: [
+                { text: `MÃ PHIẾU: ${data.appointmentCode}`, bold: true },
+                { text: `Ngày khám: ${data.examinationDate}${data.examinationTime ? ` (${data.examinationTime})` : ''}` },
+                { text: `Phòng tiếp nhận: ${[data.roomCode, data.roomName].filter(Boolean).join('\n') || '—'}` },
               ],
             },
           ],
-        }))
-      : [];
-
-    // Document Definition
-    const docDefinition: any = {
-      pageSize: 'A4',
-      pageMargins: [35, 30, 35, 40],
-      defaultStyle: {
-        font: 'Roboto',
-        fontSize: 9.5,
-        color: '#1e293b',
-        lineHeight: 1.25,
-      },
-      content: [
-        // ─── PHẦN HEADER BỆNH VIỆN ───
-        {
-          columns: [
-            [
-              { text: 'BỆNH VIỆN PHỤ SẢN TÂM AN', fontSize: 13, bold: true, color: '#0B5CAD' },
-              { text: 'Hệ thống Y tế Chăm sóc Sức khỏe Mẹ & Bé Tiêu chuẩn Quốc tế', fontSize: 8.5, italics: true, color: '#64748b' },
-              { text: 'Địa chỉ: 36 Hoàng Hoa Thám, Ba Đình, Hà Nội | Hotline: 1900 6868', fontSize: 8.5, color: '#475569' },
-            ],
-            [
-              { text: `MÃ PHIẾU: ${data.appointmentCode}`, fontSize: 9.5, bold: true, alignment: 'right', color: '#0B5CAD' },
-              { text: `Ngày khám: ${data.examinationDate}${data.examinationTime ? ` (${data.examinationTime})` : ''}`, fontSize: 9, alignment: 'right', color: '#475569' },
-              { text: `Phòng tiếp nhận: ${data.roomCode || 'P.207'}${data.roomName ? ` — ${data.roomName}` : ''}`, fontSize: 9, alignment: 'right', color: '#475569' },
-            ],
-          ],
         },
         {
-          canvas: [{ type: 'line', x1: 0, y1: 5, x2: 525, y2: 5, lineWidth: 1.5, lineColor: '#0B5CAD' }],
-          margin: [0, 4, 0, 10],
+          canvas: [{ type: 'line', x1: 0, y1: 0, x2: 525, y2: 0, lineWidth: 0.75, lineColor: '#000000' }],
+          margin: [0, 7, 0, 9],
         },
-
-        // ─── TIÊU ĐỀ PHIẾU KHÁM ───
         {
-          text: 'PHIẾU KẾT QUẢ KHÁM BỆNH & TỔNG KẾT ĐIỀU TRỊ',
-          fontSize: 14,
+          text: 'PHIẾU KẾT QUẢ KHÁM BỆNH',
+          fontSize: 15,
           bold: true,
           alignment: 'center',
-          color: '#0f172a',
-          margin: [0, 0, 0, 10],
+          margin: [0, 0, 0, 3],
         },
 
-        // ─── I. THÔNG TIN HÀNH CHÍNH BỆNH NHÂN ───
+        section('I. THÔNG TIN HÀNH CHÍNH BỆNH NHÂN'),
         {
-          table: {
-            widths: ['*'],
-            body: [[{ text: 'I. THÔNG TIN HÀNH CHÍNH BỆNH NHÂN', bold: true, color: '#0B5CAD', fillColor: '#f1f5f9' }]],
-          },
-          layout: 'noBorders',
-          margin: [0, 0, 0, 5],
-        },
-        {
+          columnGap: 12,
           columns: [
             [
-              { text: [{ text: 'Họ và tên: ', bold: true }, data.patientName.toUpperCase()] },
-              { text: [{ text: 'Số điện thoại: ', bold: true }, data.patientPhone || '—'] },
+              { text: [{ text: 'Họ và tên: ', bold: true }, patientName] },
+              { text: [{ text: 'Số điện thoại: ', bold: true }, formatPhone(data.patientPhone)] },
               { text: [{ text: 'Địa chỉ: ', bold: true }, data.patientAddress || '—'] },
-              ...(data.pregnancyWeek ? [{ text: [{ text: 'Tuần thai kỳ: ', bold: true, color: '#0B5CAD' }, data.pregnancyWeek] }] : []),
+              ...(data.pregnancyWeek ? [{ text: [{ text: 'Tuần thai kỳ: ', bold: true }, data.pregnancyWeek] }] : []),
             ],
             [
-              {
-                text: [
-                  { text: 'Năm sinh: ', bold: true },
-                  data.patientDob ? `${data.patientDob} (${data.patientAge || '—'} tuổi)` : `${data.patientAge || '—'} tuổi`,
-                  { text: '  |  Giới tính: ', bold: true },
-                  data.patientGender || 'Nữ',
-                ],
-              },
+              { text: [
+                { text: 'Ngày sinh: ', bold: true },
+                formatBirthDate(data.patientDob),
+              ] },
               { text: [{ text: 'CCCD / Định danh: ', bold: true }, data.patientNationalId || '—'] },
               { text: [{ text: 'Bác sĩ phụ trách: ', bold: true }, data.doctorName] },
             ],
           ],
-          margin: [0, 0, 0, 8],
         },
 
-        // ─── II. TIẾP NHẬN & DẤU HIỆU SINH TỒN ───
+        section('II. TIẾP NHẬN VÀ CHỈ SỐ SỨC KHỎE'),
+        ...(data.chiefComplaint ? [{
+          text: [{ text: 'Lý do khám / Triệu chứng ban đầu: ', bold: true }, data.chiefComplaint],
+          margin: [0, 0, 0, 4] as [number, number, number, number],
+        }] : []),
         {
           table: {
-            widths: ['*'],
-            body: [[{ text: 'II. TIẾP NHẬN & DẤU HIỆU SINH TỒN (VITAL SIGNS)', bold: true, color: '#0B5CAD', fillColor: '#f1f5f9' }]],
-          },
-          layout: 'noBorders',
-          margin: [0, 0, 0, 5],
-        },
-        data.chiefComplaint
-          ? {
-              text: [{ text: 'Lý do khám / Triệu chứng ban đầu: ', bold: true }, data.chiefComplaint],
-              margin: [0, 0, 0, 5],
-            }
-          : {},
-        {
-          table: {
+            headerRows: 1,
             widths: ['*', '*', '*', '*', '*', '*'],
-            body: vitalsTableBody,
+            body: [
+              vitalsHeadings.map((text) => ({ text, bold: true, alignment: 'center' })),
+              vitalsValues.map((value) => ({ text: value || '—', alignment: 'center' })),
+            ],
           },
-          layout: {
-            hLineWidth: () => 0.5,
-            vLineWidth: () => 0.5,
-            hLineColor: () => '#cbd5e1',
-            vLineColor: () => '#cbd5e1',
-          },
-          margin: [0, 0, 0, 8],
+          layout: printTableLayout,
         },
 
-        // ─── III. CHẨN ĐOÁN & KẾT LUẬN ───
-        {
+        section('III. CHỈ ĐỊNH CẬN LÂM SÀNG'),
+        orders.length ? {
           table: {
-            widths: ['*'],
-            body: [[{ text: 'III. CHẨN ĐOÁN & KẾT LUẬN CỦA BÁC SĨ', bold: true, color: '#0B5CAD', fillColor: '#f1f5f9' }]],
-          },
-          layout: 'noBorders',
-          margin: [0, 0, 0, 5],
-        },
-        ...(data.clinicalExamination
-          ? [
-              {
-                text: [{ text: 'Diễn biến khám lâm sàng: ', bold: true }, data.clinicalExamination],
-                margin: [0, 0, 0, 4],
-              },
-            ]
-          : []),
-        {
-          text: [{ text: 'Chẩn đoán xác định: ', bold: true }, { text: data.primaryDiagnosis || 'Khám thai định kỳ chuẩn y khoa', bold: true, color: '#0f172a' }],
-          margin: [0, 0, 0, 6],
-        },
-
-        // ─── IV. KẾT QUẢ CHỈ ĐỊNH CẬN LÂM SÀNG ───
-        {
-          table: {
-            widths: ['*'],
-            body: [[{ text: 'IV. CHỈ ĐỊNH CẬN LÂM SÀNG (SIÊU ÂM & XÉT NGHIỆM)', bold: true, color: '#0B5CAD', fillColor: '#f1f5f9' }]],
-          },
-          layout: 'noBorders',
-          margin: [0, 2, 0, 5],
-        },
-        hasOrders
-          ? {
-              table: {
-                widths: [30, '*', 110, 140],
-                body: ordersTableBody,
-              },
-              layout: {
-                hLineWidth: () => 0.5,
-                vLineWidth: () => 0.5,
-                hLineColor: () => '#cbd5e1',
-                vLineColor: () => '#cbd5e1',
-              },
-              margin: [0, 0, 0, 8],
-            }
-          : {
-              text: '— Không có chỉ định cận lâm sàng trong lượt khám này.',
-              italics: true,
-              color: '#64748b',
-              margin: [0, 0, 0, 8],
-            },
-
-        // ─── V. ĐƠN THUỐC ĐIỀU TRỊ ───
-        {
-          table: {
-            widths: ['*'],
-            body: [[{ text: 'V. ĐƠN THUỐC ĐIỀU TRỊ (PRESCRIPTION)', bold: true, color: '#0B5CAD', fillColor: '#f1f5f9' }]],
-          },
-          layout: 'noBorders',
-          margin: [0, 2, 0, 5],
-        },
-        hasMeds
-          ? {
-              table: {
-                widths: [30, '*', 80, 210],
-                body: medsTableBody,
-              },
-              layout: {
-                hLineWidth: () => 0.5,
-                vLineWidth: () => 0.5,
-                hLineColor: () => '#cbd5e1',
-                vLineColor: () => '#cbd5e1',
-              },
-              margin: [0, 0, 0, 8],
-            }
-          : {
-              text: '— Không kê đơn thuốc trong lượt khám này.',
-              italics: true,
-              color: '#64748b',
-              margin: [0, 0, 0, 8],
-            },
-
-        // ─── VI. KẾ HOẠCH THEO DÕI & DẶN DÒ THAI KỲ ───
-        {
-          table: {
-            widths: ['*'],
-            body: [[{ text: 'VI. KẾ HOẠCH THEO DÕI & DẶN DÒ CHĂM SÓC THAI KỲ', bold: true, color: '#0B5CAD', fillColor: '#f1f5f9' }]],
-          },
-          layout: 'noBorders',
-          margin: [0, 2, 0, 5],
-        },
-        hasAdvice
-          ? {
-              stack: adviceList,
-              margin: [0, 0, 0, 8],
-            }
-          : {
-              text: '— Tuân thủ chế độ dinh dưỡng thai kỳ cân đối và sinh hoạt điều độ.',
-              italics: true,
-              color: '#64748b',
-              margin: [0, 0, 0, 8],
-            },
-
-        // ─── VII. HẸN LỊCH TÁI KHÁM ───
-        {
-          table: {
-            widths: ['*'],
+            headerRows: 1,
+            widths: [25, '*', 104, 91],
             body: [
               [
-                {
-                  stack: [
-                    {
-                      text: [
-                        { text: 'LỊCH HẸN TÁI KHÁM ĐỊNH KỲ: ', bold: true, color: '#0B5CAD' },
-                        data.followUpDate
-                          ? {
-                              text: `${data.followUpDate}${data.followUpRelative ? ` (${data.followUpRelative})` : ''}`,
-                              bold: true,
-                              color: '#15803d',
-                              fontSize: 10.5,
-                            }
-                          : { text: 'Theo lịch hẹn tiếp theo của bác sĩ hoặc khi có dấu hiệu bất thường', italics: true },
-                      ],
-                    },
-                    {
-                      text: 'Lưu ý: Bệnh nhân vui lòng mang theo Phiếu kết quả này và sổ theo dõi thai kỳ khi đến tái khám.',
-                      fontSize: 8.5,
-                      color: '#64748b',
-                      margin: [0, 2, 0, 0],
-                    },
-                  ],
-                  fillColor: '#f0fdf4',
-                  borderColor: ['#86efac', '#86efac', '#86efac', '#86efac'],
-                },
+                { text: 'STT', bold: true, alignment: 'center' },
+                { text: 'Tên dịch vụ cận lâm sàng', bold: true },
+                { text: 'Phân loại', bold: true },
+                { text: 'Trạng thái', bold: true },
               ],
+              ...orders.map((order, index): TableCell[] => [
+                { text: String(index + 1).padStart(2, '0'), alignment: 'center' },
+                order.name,
+                order.category || 'Cận lâm sàng',
+                orderStatuses[order.status ?? ''] || order.status || 'Đã chỉ định',
+              ]),
             ],
           },
-          margin: [0, 2, 0, 16],
+          layout: printTableLayout,
+        } : { text: 'Không có chỉ định cận lâm sàng trong lượt khám này.' },
+
+        section('IV. CHẨN ĐOÁN VÀ KẾT LUẬN'),
+        ...(data.clinicalExamination ? [{
+          text: [{ text: 'Diễn biến khám lâm sàng: ', bold: true }, data.clinicalExamination],
+        }] : []),
+        { text: [{ text: 'Chẩn đoán xác định: ', bold: true }, data.primaryDiagnosis || '—'] },
+
+        section('V. ĐƠN THUỐC ĐIỀU TRỊ'),
+        medications.length ? {
+          table: {
+            headerRows: 1,
+            widths: [25, 165, '*'],
+            body: [
+              [
+                { text: 'STT', bold: true, alignment: 'center' },
+                { text: 'Tên thuốc và hàm lượng', bold: true },
+                { text: 'Liều dùng và hướng dẫn sử dụng', bold: true },
+              ],
+              ...medications.map((medication, index): TableCell[] => [
+                { text: String(index + 1).padStart(2, '0'), alignment: 'center' },
+                {
+                  stack: [
+                    { text: medication.name, bold: true },
+                    ...(medication.strength ? [{ text: medication.strength, fontSize: 8.5 }] : []),
+                  ],
+                },
+                {
+                  stack: [
+                    { text: [medication.dosage, medication.frequency].filter(Boolean).join(' · ') || '—', bold: true },
+                    ...(medication.instruction ? [{ text: medication.instruction }] : []),
+                  ],
+                },
+              ]),
+            ],
+          },
+          layout: printTableLayout,
+        } : { text: 'Không kê đơn thuốc trong lượt khám này.' },
+
+        section('VI. KẾ HOẠCH THEO DÕI VÀ DẶN DÒ CHĂM SÓC THAI KỲ'),
+        ...(advice.length ? advice.map((item): Content => ({
+          stack: [
+            {
+              text: [
+                ...(item.category && !['Chăm sóc thai kỳ', '[Chăm sóc thai kỳ]'].includes(item.category)
+                  ? [`[${item.category}] `] : []),
+                item.title,
+              ],
+              bold: true,
+            },
+            { text: item.description },
+          ],
+          margin: [0, 0, 0, 4],
+        })) : [{ text: 'Chưa ghi nhận dặn dò.' }]),
+
+        {
+          stack: [
+            {
+              text: [
+                { text: 'LỊCH HẸN TÁI KHÁM ĐỊNH KỲ: ', bold: true, fontSize: 10.5 },
+                data.followUpDate
+                  ? `${data.followUpDate}${data.followUpRelative ? ` (${data.followUpRelative})` : ''}`
+                  : 'Theo lịch hẹn tiếp theo của bác sĩ hoặc khi có dấu hiệu bất thường',
+              ],
+              bold: true,
+              fontSize: 10.5,
+            },
+            {
+              text: 'Lưu ý: Bệnh nhân vui lòng mang theo Phiếu kết quả này và sổ theo dõi thai kỳ khi đến tái khám.',
+              fontSize: 8.5,
+              margin: [0, 2, 0, 0],
+            },
+          ],
+          margin: [0, 5, 0, 12],
         },
 
-        // ─── PHẦN CHỮ KÝ XÁC NHẬN ───
         {
-          columns: [
-            [
-              { text: 'BỆNH NHÂN / ĐẠI DIỆN GIA ĐÌNH', bold: true, alignment: 'center' },
-              { text: '(Ký và ghi rõ họ tên)', fontSize: 8.5, italics: true, alignment: 'center', color: '#64748b' },
-              { text: '', margin: [0, 25, 0, 0] },
-              { text: data.patientName.toUpperCase(), bold: true, alignment: 'center', fontSize: 10 },
-            ],
-            [
-              { text: `Hà Nội, ngày ${data.examinationDate}`, italics: true, alignment: 'center', color: '#475569' },
-              { text: 'BÁC SĨ KHÁM BỆNH', bold: true, alignment: 'center' },
-              { text: '(Ký, đóng dấu và ghi rõ họ tên)', fontSize: 8.5, italics: true, alignment: 'center', color: '#64748b' },
-              { text: '', margin: [0, 25, 0, 0] },
-              { text: data.doctorName, bold: true, alignment: 'center', fontSize: 10, color: '#0B5CAD' },
-            ],
+          unbreakable: true,
+          stack: [
+            {
+              columns: [
+                { text: '' },
+                { text: `Hà Nội, ngày ${data.examinationDate}`, italics: true, alignment: 'center' },
+              ],
+              margin: [0, 0, 0, 2],
+            },
+            {
+              columns: [
+                {
+                  alignment: 'center',
+                  stack: [
+                    { text: 'THAI PHỤ', bold: true },
+                    { text: '(Ký và ghi rõ họ tên)', fontSize: 8.5, italics: true },
+                    { text: patientName, bold: true, margin: [0, 33, 0, 0] },
+                  ],
+                },
+                {
+                  alignment: 'center',
+                  stack: [
+                    { text: 'BÁC SĨ KHÁM BỆNH', bold: true },
+                    { text: '(Ký, đóng dấu và ghi rõ họ tên)', fontSize: 8.5, italics: true },
+                    { text: data.doctorName, bold: true, margin: [0, 33, 0, 0] },
+                  ],
+                },
+              ],
+            },
           ],
         },
       ],
 
-      footer: (currentPage: number, pageCount: number) => ({
+      footer: (page, total) => ({
         columns: [
-          {
-            text: 'Hệ thống Bệnh án Điện tử (EMR) — Bệnh viện Phụ sản Tâm An',
-            fontSize: 8,
-            color: '#94a3b8',
-            margin: [35, 10, 0, 0],
-          },
-          {
-            text: `Trang ${currentPage} / ${pageCount}`,
-            fontSize: 8,
-            color: '#94a3b8',
-            alignment: 'right',
-            margin: [0, 10, 35, 0],
-          },
+          { text: 'Hệ thống Bệnh án Điện tử (EMR) — Bệnh viện Phụ sản Tâm An' },
+          { text: `Trang ${page} / ${total}`, alignment: 'right' },
         ],
+        fontSize: 8,
+        margin: [35, 10, 35, 0],
       }),
     };
 
-    return await pdfmake.createPdf(docDefinition).getBuffer();
+    return pdfmake.createPdf(docDefinition).getBuffer();
   }
 }

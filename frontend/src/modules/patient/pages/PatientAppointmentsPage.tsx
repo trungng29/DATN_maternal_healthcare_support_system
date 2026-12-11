@@ -48,11 +48,10 @@ import {
   FileCheck,
   RefreshCw,
   X,
-  ChevronLeft,
   Building2,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { getEncounterReport, generateEncounterReport } from '../../../services/clinicalReport';
+import { buildReportClinicalOrders, getEncounterReport, generateEncounterReport } from '../../../services/clinicalReport';
 import { getEncounter } from '../../../services/clinical';
 import { ClinicalOrdersResultModal } from '../../../shared/components/portal/ClinicalOrdersResultModal';
 import '../../../styles/patient-appointments.css';
@@ -221,24 +220,7 @@ export function PatientAppointmentsPage() {
             const diagnoses = Array.isArray(encData.diagnoses) && encData.diagnoses.length > 0
               ? encData.diagnoses[encData.diagnoses.length - 1]
               : null;
-            const orders = Array.isArray(encData.orders)
-              ? encData.orders.map((o: any) => {
-                  const hasResult = Boolean(
-                    o.structuredResult?.fileName ||
-                    o.structuredResult?.fileUrl ||
-                    o.resultNotes ||
-                    o.status === 'VERIFIED' ||
-                    o.status === 'RESULT_AVAILABLE' ||
-                    o.status === 'COMPLETED'
-                  );
-                  return {
-                    name: o.catalogServiceName || o.serviceName || 'Dịch vụ cận lâm sàng',
-                    category: o.category || 'Cận lâm sàng',
-                    result: o.resultNotes || (hasResult ? 'Đã có kết quả (Bình thường)' : 'Đã thực hiện / Chờ kết quả'),
-                    status: hasResult ? 'Đã có kết quả' : (o.status === 'VERIFIED' ? 'Đã thực hiện' : 'Đã chỉ định'),
-                  };
-                })
-              : [];
+            const orders = await buildReportClinicalOrders(auth.request, encData.orders);
 
             const payload = {
               appointmentCode: apt.appointmentCode || '',
@@ -249,8 +231,8 @@ export function PatientAppointmentsPage() {
               examinationDate: dayjs(apt.completedAt || apt.startAt || new Date()).format('DD/MM/YYYY'),
               examinationTime: dayjs(apt.completedAt || apt.startAt || new Date()).format('HH:mm'),
               patientName: String(apt.patientNameSnapshot || apt.patientName || 'Bệnh nhân'),
+              patientDob: patientProfile?.dateOfBirth,
               patientPhone: String(apt.patientPhoneNumberSnapshot || apt.patientPhone || ''),
-              patientGender: 'Nữ',
               vitals: vitals ? {
                 bloodPressure: vitals.bloodPressure || (vitals.systolic && vitals.diastolic ? `${vitals.systolic}/${vitals.diastolic}` : undefined),
                 heartRate: vitals.heartRate ? String(vitals.heartRate) : undefined,
@@ -1277,16 +1259,8 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
     <div className="patient-modern-portal-shell">
       <PublicPortalHeader />
 
-      <main className="patient-modern-portal-main pap-page">
+      <main className="patient-modern-portal-main pap-page pap-page--detail">
         <div className="portal-container pap-container">
-          <nav className="pap-breadcrumbs">
-            <AppLink href="/lich-hen" className="pap-breadcrumb-link">
-              <ChevronLeft size={16} style={{ display: 'inline', verticalAlign: 'middle' }} /> Lịch hẹn của tôi
-            </AppLink>
-            <span>/</span>
-            <span>Chi tiết phiếu hẹn</span>
-          </nav>
-
           {loading ? (
             <div className="pap-empty-state">
               <div className="pap-empty-icon">
@@ -1309,13 +1283,13 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
             <div className="pap-ticket-detail-card">
               <div className="pap-ticket-detail-header">
                 <div className="pap-ticket-detail-brand">
-                  <img src="/brand/logo-symbol-clean.png" alt="Tâm An" />
+                  <img src="/brand/logo-symbol-ui.png" width={185} height={192} alt="Tâm An" />
                   <div>
                     <h2 className="pap-ticket-detail-title">PHIẾU HẸN KHÁM BỆNH ĐIỆN TỬ</h2>
                     <p className="pap-ticket-detail-subtitle">Bệnh viện Phụ sản Tâm An · Hà Nội</p>
                   </div>
                 </div>
-                <span className={`pap-status-badge ${badge.className}`}>
+                <span className={`pap-status-badge pap-ticket-print-status ${badge.className}`}>
                   {badge.icon} {badge.label}
                 </span>
               </div>
@@ -1364,7 +1338,7 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
                   <div className="pap-ticket-grid">
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Họ và tên:</span>
-                      <strong className="pap-ticket-field-val">{patientProfile?.fullName || 'Bệnh nhân'}</strong>
+                      <span className="pap-ticket-field-val">{patientProfile?.fullName || 'Bệnh nhân'}</span>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Ngày sinh:</span>
@@ -1386,29 +1360,29 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
                   <div className="pap-ticket-grid">
                     <div className="pap-ticket-field" style={{ gridColumn: '1 / -1' }}>
                       <span className="pap-ticket-field-label">Dịch vụ:</span>
-                      <strong className="pap-ticket-field-val" style={{ fontSize: '16px' }}>
+                      <span className="pap-ticket-field-val">
                         {appointment.pricing?.serviceName}
-                      </strong>
+                      </span>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Thời gian:</span>
-                      <strong className="pap-ticket-field-val">
+                      <span className="pap-ticket-field-val">
                         {formatTimeRange(appointment.startAt, appointment.endAt)}
-                      </strong>
+                      </span>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Ngày khám:</span>
-                      <strong className="pap-ticket-field-val">
+                      <span className="pap-ticket-field-val">
                         {formatWeekday(appointment.startAt)}, {formatDateDisplay(appointment.startAt)}
-                      </strong>
+                      </span>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Bác sĩ:</span>
-                      <strong className="pap-ticket-field-val">{appointmentDoctor}</strong>
+                      <span className="pap-ticket-field-val">{appointmentDoctor}</span>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Phòng khám:</span>
-                      <strong className="pap-ticket-field-val">{appointmentRoom}</strong>
+                      <span className="pap-ticket-field-val">{appointmentRoom}</span>
                     </div>
                   </div>
                 </div>

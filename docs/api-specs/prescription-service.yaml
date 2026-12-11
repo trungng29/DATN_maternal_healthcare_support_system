@@ -71,7 +71,7 @@ components:
       required: [version, items]
       properties:
         version: { type: integer, minimum: 1 }
-        items: { type: array, items: { $ref: '#/components/schemas/PrescriptionItem' }, minItems: 1 }
+        items: { type: array, items: { $ref: '#/components/schemas/PrescriptionItem' }, description: An empty array clears the draft. A prescription must contain at least one item before issuance. }
     VersionRequest: { type: object, additionalProperties: false, required: [version], properties: { version: { type: integer, minimum: 1 } } }
     CancelRequest:
       type: object

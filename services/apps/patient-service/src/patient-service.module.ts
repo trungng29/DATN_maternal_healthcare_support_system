@@ -8,7 +8,7 @@ import { PatientDatabaseModule } from './database/patient-database.module';
 import { PatientServiceController } from './patient-service.controller';
 import { PatientServiceService } from './patient-service.service';
 import { PatientsModule } from './patients/patients.module';
-import { PlatformModule } from '@platform';
+import { PlatformModule, ProfileImageModule } from '@platform';
 import { PatientGrpcController } from './grpc/patient-grpc.controller';
 
 @Module({
@@ -17,6 +17,7 @@ import { PatientGrpcController } from './grpc/patient-grpc.controller';
     AuthModule,
     PatientDatabaseModule,
     PatientsModule,
+    ProfileImageModule,
     PlatformModule,
   ],
   controllers: [PatientServiceController, PatientGrpcController],

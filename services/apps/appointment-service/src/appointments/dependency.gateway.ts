@@ -61,6 +61,20 @@ export class AppointmentDependencyGateway {
       'patient-service',
     );
   }
+  async readPatientAvatar(patientId: string, c: any): Promise<{ content?: Buffer }> {
+    return this.call(
+      'patient',
+      'PATIENT_GRPC_TARGET',
+      'patient-service:6004',
+      'patient/v1/patient_internal.proto',
+      'maternal.patient.v1',
+      'PatientInternalService',
+      'readPatientAvatar',
+      { context: this.ctx(c), patientId },
+      ['patient:avatar:read'],
+      'patient-service',
+    );
+  }
   async doctorEligibility(doctorId: string, specialtyId: string, c: any) {
     return this.call(
       'doctor',

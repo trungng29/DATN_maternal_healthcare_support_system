@@ -29,7 +29,7 @@ export class DocumentService {
     if (!auth) throw new ForbiddenException('AUTH_REQUIRED');
     if (auth.role === 'PATIENT') return this.clinicalAccess.assertPatient(auth, doc.patientId);
     if (auth.role === 'DOCTOR' && doc.ownerType === 'ENCOUNTER')
-      return this.clinicalAccess.assertEncounter(auth, doc.ownerId, doc.patientId);
+      return this.clinicalAccess.assertEncounterRead(auth, doc.ownerId, doc.patientId);
     if (['ADMIN', 'RECEPTIONIST', 'NURSE'].includes(auth.role)) return;
     throw new ForbiddenException('DOCUMENT_ACCESS_DENIED');
   }

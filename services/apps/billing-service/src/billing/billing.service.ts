@@ -204,18 +204,42 @@ export class BillingDomainService {
         dto.method === PaymentMethod.CASH
           ? PaymentStatus.VERIFIED
           : PaymentStatus.RECORDED;
-      const payment = await tx.payment.create({
-        data: {
-          invoiceId,
-          method: dto.method,
-          status,
-          amountMinor: BigInt(dto.amountMinor),
-          receivedAt: new Date(dto.receivedAt),
-          verifiedAt: status === PaymentStatus.VERIFIED ? new Date() : null,
-          reference: dto.manualTransferReference ?? dto.reference,
-          recordedBy: auth.userId,
-        },
-      });
+      let payment;
+      try {
+        payment = await tx.payment.create({
+          data: {
+            invoiceId,
+            method: dto.method,
+            status,
+            amountMinor: BigInt(dto.amountMinor),
+            receivedAt: new Date(dto.receivedAt),
+            verifiedAt: status === PaymentStatus.VERIFIED ? new Date() : null,
+            reference: dto.manualTransferReference ?? dto.reference,
+            recordedBy: auth.userId,
+          },
+        });
+      } catch (error) {
+        // Payment references are unique across the entire billing database.
+        // A duplicate reference is a caller conflict, not an internal failure.
+        const prismaError = error as {
+          code?: string;
+          meta?: { target?: string[] | string };
+        };
+        const target = prismaError.meta?.target;
+        if (
+          prismaError.code === 'P2002' &&
+          (Array.isArray(target)
+            ? target.includes('reference')
+            : String(target ?? '').includes('reference'))
+        ) {
+          this.fail(
+            409,
+            'DUPLICATE_PAYMENT_REFERENCE',
+            'Payment reference has already been used',
+          );
+        }
+        throw error;
+      }
       const updated = await tx.invoice.update({
         where: { id: invoiceId },
         data: {

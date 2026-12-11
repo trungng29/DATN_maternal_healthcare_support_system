@@ -141,6 +141,15 @@ export class PatientsService {
     return this.db.patient.findUnique({ where: { id: patientId }, select: { authAccountId: true, fullName: true, dateOfBirth: true, address: true } });
   }
 
+  async getAvatarOwnerId(patientId: string) {
+    this.uuid(patientId, 'INVALID_PATIENT_ID');
+    const patient = await this.db.patient.findUnique({
+      where: { id: patientId },
+      select: { authAccountId: true },
+    });
+    return patient?.authAccountId ?? null;
+  }
+
   async getById(
     patientId: string,
     auth: PatientAuthContext,

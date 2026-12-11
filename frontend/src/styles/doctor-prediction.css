@@ -35,8 +35,7 @@
 }
 .preterm-layout {
   width: 100%;
-  max-width: 1100px;
-  margin-inline: auto;
+  min-width: 0;
 }
 .preterm-form {
   background: #fff;
@@ -148,8 +147,9 @@
 }
 .preterm-group legend {
   padding: 0 8px 0 0;
-  font-size: 1.05rem;
-  font-weight: 650;
+  color: #0b4f9c;
+  font-size: 1.15rem;
+  font-weight: 750;
   width: auto;
   margin: 0;
 }
@@ -166,7 +166,9 @@
 }
 .preterm-field .ant-form-item-label label {
   height: auto;
-  font-size: 0.875rem;
+  color: #17324d;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 .preterm-field .ant-input-number {
   width: 100%;
@@ -257,12 +259,6 @@
 }
 .preterm-demo-page > .ant-alert {
   margin-bottom: 12px;
-}
-.preterm-field code {
-  display: block;
-  color: #687a90;
-  font-size: 0.8125rem;
-  margin-top: 3px;
 }
 .preterm-field .ant-checkbox-wrapper {
   font-size: 0.875rem;

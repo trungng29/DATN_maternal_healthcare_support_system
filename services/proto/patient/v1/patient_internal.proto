@@ -12,6 +12,7 @@ service PatientInternalService {
   rpc ResolveNotificationAccount(ResolveNotificationAccountRequest) returns (ResolveNotificationAccountResponse);
   rpc GetPatientEligibility(GetPatientEligibilityRequest) returns (GetPatientEligibilityResponse);
   rpc GetPatientIdentity(GetPatientIdentityRequest) returns (GetPatientIdentityResponse);
+  rpc ReadPatientAvatar(ReadPatientAvatarRequest) returns (ReadPatientAvatarResponse);
   rpc SearchPatients(SearchPatientsRequest) returns (SearchPatientsResponse);
 }
 
@@ -40,6 +41,15 @@ message GetPatientIdentityRequest {
 
 message GetPatientIdentityResponse {
   PatientIdentityView patient = 1;
+}
+
+message ReadPatientAvatarRequest {
+  maternal.common.v1.RequestContext context = 1;
+  string patient_id = 2;
+}
+
+message ReadPatientAvatarResponse {
+  bytes content = 1;
 }
 
 message SearchPatientsRequest {

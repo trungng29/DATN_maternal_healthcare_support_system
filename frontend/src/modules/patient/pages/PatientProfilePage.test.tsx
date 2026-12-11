@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppRouter } from '../../../app/AppRouter';
 import { emptyPatientProfile } from '../../../schemas/patientProfile';
+import { API_BASE_URL } from '../../../services/apiUrls';
 
 // This suite verifies profile writes. Header notifications/profile reads have
 // their own tests and must not consume the ordered response fixtures below.
@@ -88,7 +89,7 @@ describe('PatientProfilePage API flow', () => {
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[2][0]).toBe(
-      'http://localhost:8080/api/patients/me',
+      `${API_BASE_URL}/api/patients/me`,
     );
     expect(JSON.parse(fetchMock.mock.calls[2][1].body)).not.toHaveProperty(
       'emergencyContacts',
@@ -134,7 +135,7 @@ describe('PatientProfilePage API flow', () => {
       await screen.findByText('Đã thêm người liên hệ khẩn cấp.'),
     ).toBeInTheDocument();
     expect(fetchMock.mock.calls[2][0]).toBe(
-      'http://localhost:8080/api/patients/p1/emergency-contacts',
+      `${API_BASE_URL}/api/patients/p1/emergency-contacts`,
     );
     expect(screen.getByText('Ưu tiên đầu tiên')).toBeInTheDocument();
   });
@@ -202,7 +203,7 @@ describe('PatientProfilePage API flow', () => {
       await screen.findByText('Đã cập nhật thứ tự ưu tiên.'),
     ).toBeInTheDocument();
     expect(fetchMock.mock.calls[2][0]).toBe(
-      'http://localhost:8080/api/patients/p1/emergency-contacts/order',
+      `${API_BASE_URL}/api/patients/p1/emergency-contacts/order`,
     );
     expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
       contactIds: ['c2', 'c1'],

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppLink } from '../../../app/navigation';
+import { CatalogLoadError } from '../../../shared/components/portal/CatalogLoadError';
 import { PortalPagination } from '../../../shared/components/portal/PortalPagination';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
@@ -381,7 +382,8 @@ export function PatientDoctorCatalogPage() {
   const [doctors, setDoctors] = useState<DoctorData[]>([]);
   const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
   const [services, setServices] = useState<ServiceData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
@@ -435,17 +437,19 @@ export function PatientDoctorCatalogPage() {
 
   // 2. Fetch doctors from DB
   useEffect(() => {
-    setLoading(true);
-    apiRequest<{ data: DoctorData[] }>('/api/doctors')
+    const controller = new AbortController();
+    setLoadState('loading');
+    apiRequest<{ data: DoctorData[] }>('/api/doctors', { signal: controller.signal })
       .then((res) => {
+        if (controller.signal.aborted) return;
         setDoctors(res.data || []);
-        setLoading(false);
+        setLoadState('ready');
       })
-      .catch((err) => {
-        console.error('Lỗi tải bác sĩ:', err);
-        setLoading(false);
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadState('error');
       });
-  }, []);
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   // 3. Fetch services from DB
   useEffect(() => {
@@ -906,11 +910,13 @@ export function PatientDoctorCatalogPage() {
             ref={contentTopRef}
             style={{ marginTop: 24 }}
           >
-            {loading ? (
+            {loadState === 'loading' ? (
               <div className="portal-doc-loading-card">
                 <div className="portal-doc-loading-spinner" />
                 <p>Đang tải danh sách bác sĩ chuyên khoa từ hệ thống...</p>
               </div>
+            ) : loadState === 'error' ? (
+              <CatalogLoadError title="Chưa tải được danh sách bác sĩ" onRetry={() => setLoadAttempt((attempt) => attempt + 1)} />
             ) : filteredDoctors.length === 0 ? (
               <div className="psc-empty-state">
                 <div className="psc-empty-icon">

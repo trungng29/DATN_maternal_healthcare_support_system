@@ -115,6 +115,8 @@ export class PrescriptionService {
       if (changed.count !== 1) throw new ConflictException('VERSION_CONFLICT');
       if (items) {
         await tx.prescriptionItem.deleteMany({ where: { prescriptionId: id } });
+      }
+      if (items?.length) {
         await tx.prescriptionItem.createMany({
           data: items.map((x: any, i: number) => ({
             prescriptionId: id,
@@ -127,7 +129,7 @@ export class PrescriptionService {
             frequency: x.frequency || '1 lần mỗi ngày',
             durationDays: x.durationDays ? Number(x.durationDays) : null,
             instruction: x.instruction || '',
-          sortOrder: x.sortOrder !== undefined ? Number(x.sortOrder) : i + 1,
+            sortOrder: x.sortOrder !== undefined ? Number(x.sortOrder) : i + 1,
           })),
         });
       }
@@ -266,17 +268,21 @@ export class PrescriptionService {
       p.status === PrescriptionStatus.CANCELLED
     )
       return this.view(p);
+    const changed = await this.db.prescription.updateMany({
+      where: { id, version: p.version, status: p.status },
+      data: {
+        status: to,
+        issuedAt: to === PrescriptionStatus.ISSUED ? new Date() : undefined,
+        cancelledAt:
+          to === PrescriptionStatus.CANCELLED ? new Date() : undefined,
+        cancelReason: reason,
+        version: { increment: 1 },
+      },
+    });
+    if (changed.count !== 1) throw new ConflictException('VERSION_CONFLICT');
     return this.view(
-      await this.db.prescription.update({
+      await this.db.prescription.findUniqueOrThrow({
         where: { id },
-        data: {
-          status: to,
-          issuedAt: to === PrescriptionStatus.ISSUED ? new Date() : undefined,
-          cancelledAt:
-            to === PrescriptionStatus.CANCELLED ? new Date() : undefined,
-          cancelReason: reason,
-          version: { increment: 1 },
-        },
         include: { items: true },
       }),
     );
