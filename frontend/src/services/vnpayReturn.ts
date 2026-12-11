@@ -16,6 +16,7 @@ export interface VnpayReturnContext {
     status?: string;
     source?: string;
     query: string;
+    appointmentDetail?: boolean;
   };
   responseCode?: string;
   completeCheckInAfterPayment?: boolean;

@@ -36,23 +36,8 @@
   min-width: 0;
 }
 
-.pap-breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #64748b;
-  margin-bottom: 8px;
-}
-
-.pap-breadcrumb-link {
-  color: #0b4f9c;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.pap-breadcrumb-link:hover {
-  text-decoration: underline;
+.pap-page.pap-page--detail {
+  padding: 24px 0 48px;
 }
 
 .pap-title {
@@ -1573,6 +1558,11 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
 .pap-ticket-detail-brand img {
   width: auto;
   height: 40px;
+  flex-shrink: 0;
+}
+
+.pap-ticket-detail-header .pap-ticket-print-status {
+  display: none;
 }
 
 .pap-ticket-detail-title {
@@ -1659,8 +1649,9 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
 }
 
 .pap-modal-logo {
-  height: 32px;
+  height: 36px;
   width: auto;
+  flex-shrink: 0;
 }
 
 .pap-modal-header-title {
@@ -1781,10 +1772,8 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
 
 .pap-ticket-card-title {
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
   color: #334155;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   margin: 0 0 10px 0;
   padding-bottom: 8px;
   border-bottom: 1px solid #e2e8f0;
@@ -1796,10 +1785,8 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
 
 .pap-ticket-sec-title {
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   color: #334155;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   margin: 0 0 10px;
   padding-bottom: 6px;
   border-bottom: 1px solid #f1f5f9;
@@ -1824,23 +1811,19 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
 
 .pap-ticket-field-label {
   font-size: 12px;
-  color: #64748b;
-  font-weight: 600;
   margin-bottom: 3px;
+}
+
+.pap-ticket-field-label,
+.pap-ticket-field-val {
+  color: #24364d;
+  font-weight: 500;
 }
 
 .pap-ticket-field-val {
   font-size: 14.5px;
-  color: #000000; /* Toàn bộ thông tin màu đen in đậm rõ nét */
-  font-weight: 800;
   line-height: 1.35;
-}
-
-.pap-ticket-field-val.is-service {
-  font-size: 15px;
-  color: #000000;
-  font-weight: 800;
-  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .pap-ticket-price-box {
@@ -2058,7 +2041,6 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
   .pap-btn-copy-code,
   .pap-journey-full-wrap,
   .pap-ticket-detail-price,
-  .pap-breadcrumbs,
   header,
   footer {
     display: none !important;
@@ -2075,6 +2057,10 @@ html:has(.public-portal-header) body.ant-scrolling-effect {
     gap: 8px;
     padding-bottom: 10px;
     margin-bottom: 10px;
+  }
+
+  .pap-ticket-detail-header .pap-ticket-print-status {
+    display: inline-flex;
   }
 
   .pap-ticket-detail-brand img {

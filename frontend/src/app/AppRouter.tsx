@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '../services/api';
 import { AuthSessionProvider, useAuthSession } from './AuthSessionProvider';
 import { navigate, usePathname } from './navigation';
@@ -42,14 +42,41 @@ function homeForRole(role?: Role) {
   if (role) return `/workspace/${role.toLowerCase()}/overview`;
   return '/dang-nhap';
 }
+
+function RouteLoading({ label }: { label: string }) {
+  return (
+    <main className="app-loading app-route-loading">
+      <div className="app-route-loading-status" role="status">
+        <span className="app-route-loading-ring" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+    </main>
+  );
+}
+
+class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="app-loading" role="alert">
+        <h1>Không thể mở trang</h1>
+        <p>Hãy tải lại trang để thử kết nối lại.</p>
+        <button type="button" onClick={() => window.location.reload()}>Tải lại trang</button>
+      </main>
+    );
+  }
+}
+
 function Protected({ children }: { children: ReactNode }) {
   const auth = useAuthSession();
   if (auth.status === 'loading')
-    return (
-      <main className="app-loading" role="status">
-        Đang khôi phục phiên đăng nhập…
-      </main>
-    );
+    return <RouteLoading label="Đang khôi phục phiên đăng nhập…" />;
   if (auth.status === 'anonymous') return <Redirect to="/dang-nhap" />;
   if (auth.user?.role !== 'PATIENT')
     return <Redirect to={homeForRole(auth.user?.role as Role)} />;
@@ -85,11 +112,7 @@ function PatientProfileRequired({ children }: { children: ReactNode }) {
   }, [auth.request]);
 
   if (state === 'loading')
-    return (
-      <main className="app-loading" role="status">
-        Đang kiểm tra hồ sơ bệnh nhân…
-      </main>
-    );
+    return <RouteLoading label="Đang kiểm tra hồ sơ bệnh nhân…" />;
   if (state === 'missing') return <Redirect to="/ho-so/hoan-thien" />;
   if (state === 'error')
     return (
@@ -109,11 +132,7 @@ function WorkspaceProtected({
 }) {
   const auth = useAuthSession();
   if (auth.status === 'loading')
-    return (
-      <main className="app-loading" role="status">
-        Đang khôi phục phiên đăng nhập…
-      </main>
-    );
+    return <RouteLoading label="Đang khôi phục phiên đăng nhập…" />;
   if (auth.status === 'anonymous')
     return <Redirect to="/dang-nhap" />;
   if (auth.user?.role !== role)
@@ -150,12 +169,16 @@ function Routes() {
   if (path === '/vnpay/return') return <VnpayReturnPage />;
 
   if (path === '/demo/du-doan-sinh-non' && PredictionDemoPage)
-    return <Suspense fallback={<main className="app-loading">Đang mở bản demo…</main>}><PredictionDemoPage /></Suspense>;
+    return <Suspense fallback={<RouteLoading label="Đang mở bản demo…" />}><PredictionDemoPage /></Suspense>;
 
   if (auth.status === 'loading')
+    return <RouteLoading label="Đang khôi phục phiên đăng nhập…" />;
+  if (auth.status === 'unavailable')
     return (
-      <main className="app-loading" role="status">
-        Đang khôi phục phiên đăng nhập…
+      <main className="app-loading" role="alert">
+        <h1>Chưa kết nối được với máy chủ</h1>
+        <p>Phiên đăng nhập đã được giữ lại.</p>
+        <button type="button" onClick={auth.retrySession}>Thử lại</button>
       </main>
     );
   // Admin pages live under /workspace/admin; retired /admin/* pages are unavailable.
@@ -258,7 +281,7 @@ function Routes() {
     if (role === 'CLINIC_MANAGER')
       return (
         <WorkspaceProtected role={role}>
-          <Suspense fallback={<main className="app-loading" role="status">Đang mở cổng quản lý phòng khám…</main>}>
+          <Suspense fallback={<RouteLoading label="Đang mở cổng quản lý phòng khám…" />}>
             <ClinicManagerWorkspacePage />
           </Suspense>
         </WorkspaceProtected>
@@ -361,9 +384,11 @@ function Routes() {
 export function AppRouter() {
   return (
     <AuthSessionProvider>
-      <Suspense fallback={<main className="app-loading" role="status">Đang mở trang…</main>}>
-        <Routes />
-      </Suspense>
+      <RouteErrorBoundary>
+        <Suspense fallback={<RouteLoading label="Đang mở trang…" />}>
+          <Routes />
+        </Suspense>
+      </RouteErrorBoundary>
     </AuthSessionProvider>
   );
 }

@@ -4,7 +4,6 @@ import {
   ArrowLeftOutlined,
   CalculatorOutlined,
   CalendarOutlined,
-  CheckCircleFilled,
   CheckCircleOutlined,
   CheckOutlined,
   ClockCircleOutlined,
@@ -12,7 +11,6 @@ import {
   DashboardOutlined,
   EditOutlined,
   ExperimentOutlined,
-  FileDoneOutlined,
   FilePdfOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
@@ -33,7 +31,6 @@ import {
 import {
   Alert,
   Button,
-  Descriptions,
   Input,
   InputNumber,
   message,
@@ -41,6 +38,7 @@ import {
   Popconfirm,
   Segmented,
   Space,
+  Spin,
   Table,
   Tabs,
   Tag,
@@ -49,14 +47,16 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 
 import type { Requester } from '../../../services/catalog';
-import type { Appointment } from '../../../services/appointment';
+import { listCompletedPatientHistory, type Appointment } from '../../../services/appointment';
 import type { Encounter } from '../../../services/clinical';
 import {
+  getEncounter,
   listPrescriptions,
   prescriptionAction,
   listTreatmentPlans,
 } from '../../../services/clinical';
 import {
+  buildReportClinicalOrders,
   generateEncounterReport,
   getEncounterReport,
   type MedicalReportPayload,
@@ -64,6 +64,7 @@ import {
 import { MedicalReportModal } from './MedicalReportModal';
 import { ClinicalOrdersResultModal } from '../../../shared/components/portal/ClinicalOrdersResultModal';
 import type { MyDoctor } from '../../../services/doctor';
+import { listDoctors, type Doctor } from '../../../services/doctor';
 import type { DoctorDeskRow } from './DoctorDeskTable';
 import { DoctorClinicalResources } from './DoctorClinicalResources';
 import { DoctorClinicalFiles } from './DoctorClinicalFiles';
@@ -71,20 +72,26 @@ import { DoctorClinicalOrders } from './DoctorClinicalOrders';
 import { DoctorClinicalServiceOrders } from './DoctorClinicalServiceOrders';
 import { EncounterPretermAssessment } from './EncounterPretermAssessment';
 import { getEncounterPretermContext, type EncounterPretermContext } from '../../../services/prediction';
+import { loadPrivateAvatar } from '../../../services/profileImages';
 
 import '../../../styles/doctor-consultation.css';
 
-const { Text, Title, Paragraph } = Typography;
+const { Text } = Typography;
+
+function displayVietnamesePhones(value?: string) {
+  return value?.replace(
+    /(^|[\s(])\+84([1-9]\d{8,9})(?!\d)/g,
+    (_match, separator: string, digits: string) => `${separator}0${digits}`,
+  );
+}
 
 export interface PatientDemographic {
   name: string;
   phone: string;
   dob?: string;
-  gender?: string;
   nationalId?: string;
   address?: string;
   emergencyContact?: string;
-  avatarUrl?: string;
 }
 
 export interface DoctorConsultationDetailProps {
@@ -95,6 +102,7 @@ export interface DoctorConsultationDetailProps {
   allEncounters: Encounter[];
   doctor: MyDoctor | null;
   request: Requester;
+  stream: (path: string, signal?: AbortSignal) => Promise<Response>;
   onBack: () => void;
   onReload: () => void;
 }
@@ -107,6 +115,7 @@ export function DoctorConsultationDetail({
   allEncounters,
   doctor,
   request,
+  stream,
   onBack,
   onReload,
 }: DoctorConsultationDetailProps) {
@@ -133,9 +142,22 @@ export function DoctorConsultationDetail({
     'prescriptions',
   );
 
-  // Modal xem chi tiết lượt khám cũ
-  const [selectedPastVisit, setSelectedPastVisit] =
-    useState<Appointment | null>(null);
+  const [pastReportTarget, setPastReportTarget] = useState<{
+    documentId: string;
+    encounterId: string;
+    appointmentCode: string;
+    patientName: string;
+    fileName: string;
+  } | null>(null);
+  const [pastReportOpen, setPastReportOpen] = useState(false);
+  const [loadingPastReportId, setLoadingPastReportId] = useState<string | null>(null);
+  const [completedPatientHistory, setCompletedPatientHistory] = useState<Appointment[]>([]);
+  const [doctorNamesById, setDoctorNamesById] = useState<Record<string, string>>({});
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [clsResultsTarget, setClsResultsTarget] = useState<{
+    encounterId: string;
+    appointmentCode?: string;
+  } | null>(null);
 
   // Modal & File PDF Kết quả khám bệnh chính thức
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -393,37 +415,7 @@ export function DoctorConsultationDetail({
     const activePlan =
       planList.find((p: any) => p.status === 'ACTIVE') || planList[0];
 
-    const ordersList: any[] = Array.isArray(freshEnc?.orders)
-      ? freshEnc.orders
-      : [];
-    const mappedOrders = ordersList.map((o: any) => {
-      const hasResult = Boolean(
-        o.structuredResult?.fileName ||
-        o.structuredResult?.fileUrl ||
-        o.resultNotes ||
-        o.status === 'VERIFIED' ||
-        o.status === 'RESULT_AVAILABLE' ||
-        o.status === 'COMPLETED',
-      );
-      return {
-        name:
-          o.catalogServiceName ||
-          o.serviceName ||
-          o.testName ||
-          'Dịch vụ cận lâm sàng',
-        category: o.category || 'Cận lâm sàng',
-        result:
-          o.resultNotes ||
-          (hasResult
-            ? 'Đã có kết quả (Bình thường)'
-            : 'Đã thực hiện / Chờ kết quả'),
-        status: hasResult
-          ? 'Đã có kết quả'
-          : o.status === 'VERIFIED'
-            ? 'Đã thực hiện'
-            : 'Đã chỉ định',
-      };
-    });
+    const mappedOrders = await buildReportClinicalOrders(request, freshEnc?.orders);
 
     const issuedPres =
       presList.find((p: any) => p.status === 'ISSUED') || presList[0];
@@ -514,7 +506,6 @@ export function DoctorConsultationDetail({
           'Bệnh nhân',
       ),
       patientDob: patientInfo?.dob || undefined,
-      patientGender: patientInfo?.gender || '',
       patientPhone: String(
         patientInfo?.phone ||
           appointment.patientPhoneNumberSnapshot ||
@@ -1111,11 +1102,174 @@ export function DoctorConsultationDetail({
 
   // Lọc lịch sử các lần khám cũ của bệnh nhân này
   const patientId = appointment.patientId;
+  const patientPhoneDigits = String(
+    patientInfo?.phone || appointment.patientDemographics?.phone || appointment.patientPhoneNumberSnapshot || '',
+  ).replace(/\D/g, '');
+  useEffect(() => {
+    if (!patientId || !appointment.id) {
+      setCompletedPatientHistory([]);
+      return;
+    }
+    let active = true;
+    setHistoryLoading(true);
+    void Promise.all([
+      listCompletedPatientHistory(request, String(patientId), String(appointment.id)),
+      listDoctors(request).catch((): Doctor[] => []),
+    ])
+      .then(([rows, doctors]) => {
+        if (!active) return;
+        setCompletedPatientHistory(rows);
+        setDoctorNamesById(Object.fromEntries(doctors.flatMap((item) => {
+          const id = item.id || item.doctorId;
+          const name = item.profile?.fullName || item.fullName || item.displayName || item.name;
+          return id && name ? [[id, name]] : [];
+        })));
+      })
+      .catch((error) => {
+        if (active) {
+          setCompletedPatientHistory([]);
+          console.error('Không thể tải lịch sử khám đã hoàn tất:', error);
+        }
+      })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, [request, patientId, appointment.id]);
+
   const pastAppointments = useMemo(() => {
-    return allAppointments.filter(
-      (a) => a.patientId === patientId && a.id !== appointment.id,
+    const candidates = completedPatientHistory.length ? completedPatientHistory : allAppointments;
+    return candidates
+      .filter(
+        (a) => {
+          const samePatientById = Boolean(patientId) &&
+            String(a.patientId || '') === String(patientId);
+          const rowPhoneDigits = String(
+            a.patientDemographics?.phone || a.patientPhoneNumberSnapshot || '',
+          ).replace(/\D/g, '');
+          const samePatientByPhone = Boolean(patientPhoneDigits) &&
+            rowPhoneDigits === patientPhoneDigits;
+          const completed = String(a.status || '').toUpperCase() === 'COMPLETED';
+          return (samePatientById || samePatientByPhone) && completed;
+        },
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.completedAt || b.startAt || 0).getTime() -
+          new Date(a.completedAt || a.startAt || 0).getTime(),
+      );
+  }, [completedPatientHistory, allAppointments, patientId, patientPhoneDigits]);
+
+  const getPastEncounterId = (row: Appointment) => {
+    const encounter = allEncounters.find(
+      (item) => String(item.appointmentId || '') === String(row.id || ''),
     );
-  }, [allAppointments, patientId, appointment.id]);
+    return String(
+      encounter?.id || (row as Appointment & { encounterId?: string }).encounterId || '',
+    );
+  };
+
+  const openCurrentClsResults = () => {
+    if (!encId) return;
+    setClsResultsTarget({
+      encounterId: encId,
+      appointmentCode: appointment.appointmentCode,
+    });
+    setClsResultModalOpen(true);
+  };
+
+  const handleOpenPastReport = async (row: Appointment) => {
+    const historicalEncounterId = getPastEncounterId(row);
+    if (!historicalEncounterId) {
+      message.info('Lịch khám này chưa có hồ sơ kết quả khám.');
+      return;
+    }
+
+    setLoadingPastReportId(String(row.id || historicalEncounterId));
+    try {
+      let report = await getEncounterReport(request, historicalEncounterId);
+      if (!report?.documentId) {
+        const rawEncounter = await getEncounter(request, historicalEncounterId);
+        const historicalEncounter = (rawEncounter as any)?.data || rawEncounter;
+        const [prescriptions, plans] = await Promise.all([
+          listPrescriptions(request, `encounterId=${encodeURIComponent(historicalEncounterId)}`).catch(() => []),
+          listTreatmentPlans(request, `encounterId=${encodeURIComponent(historicalEncounterId)}`).catch(() => []),
+        ]);
+        const diagnosisItems = Array.isArray(historicalEncounter?.diagnoses)
+          ? historicalEncounter.diagnoses
+          : [];
+        const lastDiagnosis = diagnosisItems.at(-1);
+        const vitalItems = Array.isArray(historicalEncounter?.vitalSigns)
+          ? historicalEncounter.vitalSigns
+          : [];
+        const vital = vitalItems.at(-1);
+        const issuedPrescription = prescriptions.find((item: any) => item.status === 'ISSUED') || prescriptions[0];
+        const plan = plans.find((item: any) => item.status === 'ACTIVE') || plans[0];
+        const patientName = String(
+          patientInfo?.name || row.patientNameSnapshot || row.patientName || 'Bệnh nhân',
+        );
+        const examinationDate = row.completedAt || row.startAt || new Date().toISOString();
+        report = await generateEncounterReport(request, {
+          appointmentCode: row.appointmentCode || '',
+          encounterId: historicalEncounterId,
+          patientId: String(row.patientId || patientId || ''),
+          roomCode: row.roomCode,
+          roomName: row.roomName,
+          examinationDate: dayjs(examinationDate).format('DD/MM/YYYY'),
+          examinationTime: row.startAt ? dayjs(row.startAt).format('HH:mm') : undefined,
+          patientName,
+          patientDob: patientInfo?.dob,
+          patientPhone: patientInfo?.phone,
+          patientNationalId: patientInfo?.nationalId,
+          patientAddress: patientInfo?.address,
+          emergencyContact: patientInfo?.emergencyContact,
+          vitals: vital
+            ? {
+                bloodPressure: vital.bloodPressure,
+                heartRate: vital.heartRate == null ? undefined : String(vital.heartRate),
+                temperature: vital.temperature == null ? undefined : String(vital.temperature),
+                weight: vital.weightKg == null ? undefined : String(vital.weightKg),
+                height: vital.heightCm == null ? undefined : String(vital.heightCm),
+                bmi: vital.bmi == null ? undefined : String(vital.bmi),
+              }
+            : undefined,
+          chiefComplaint: historicalEncounter?.chiefComplaint || row.pricing?.serviceName,
+          primaryDiagnosis: lastDiagnosis?.description || 'Chưa ghi nhận chẩn đoán',
+          clinicalOrders: await buildReportClinicalOrders(request, historicalEncounter?.orders),
+          prescriptions: (Array.isArray(issuedPrescription?.items) ? issuedPrescription.items : []).map((item: any) => ({
+            name: item.medicationNameSnapshot || item.medicationName || item.name || 'Thuốc',
+            strength: item.strengthSnapshot || item.strength || '',
+            quantity: item.quantity || 1,
+            unit: item.unit || 'Viên',
+            dosage: item.dosage || item.dose || '',
+            frequency: item.frequency || '',
+            instruction: item.instruction || '',
+          })),
+          careAdvice: (Array.isArray(plan?.items) ? plan.items : []).map((item: any) => ({
+            category: item.category || 'Chăm sóc thai kỳ',
+            title: item.title || '',
+            description: item.description || item.content || '',
+          })),
+          doctorName: String(
+            (row as any).assignedDoctorName || (row as any).doctorName || doctor?.profile?.fullName || '',
+          ),
+          finalizedAt: row.completedAt,
+        });
+      }
+
+      if (!report?.documentId) throw new Error('Chưa có phiếu kết quả khám cho lịch này.');
+      setPastReportTarget({
+        documentId: report.documentId,
+        encounterId: historicalEncounterId,
+        appointmentCode: row.appointmentCode || '',
+        patientName: String(patientInfo?.name || row.patientNameSnapshot || row.patientName || 'Bệnh nhân'),
+        fileName: report.fileName,
+      });
+      setPastReportOpen(true);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể tải kết quả khám cũ.');
+    } finally {
+      setLoadingPastReportId(null);
+    }
+  };
 
   // Tính tuổi bệnh nhân
   const patientAge = useMemo(() => {
@@ -1144,61 +1298,66 @@ export function DoctorConsultationDetail({
     return null;
   }, [latestVital?.weight, weight, height]);
 
-  // Ảnh đại diện của bệnh nhân (từ hồ sơ hoặc local upload)
-  const patientAvatarUrl = useMemo(() => {
-    if (patientInfo?.avatarUrl) return patientInfo.avatarUrl;
-    if (typeof window !== 'undefined') {
-      const pId = appointment.patientId;
-      if (pId) {
-        const local = localStorage.getItem(`patient_avatar_${pId}`);
-        if (local) return local;
-      }
-      const globalAv = localStorage.getItem('patient_avatar_url');
-      if (globalAv) return globalAv;
-    }
-    return null;
-  }, [patientInfo?.avatarUrl, appointment.patientId]);
+  const [patientAvatar, setPatientAvatar] = useState<{ appointmentId: string; url: string } | null>(null);
+  const appointmentId = appointment.id;
+  const patientAvatarUrl = patientAvatar?.appointmentId === appointmentId ? patientAvatar?.url : undefined;
 
-  // Bảng danh sách các đợt khám cũ
+  useEffect(() => {
+    if (!appointmentId) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+    let objectUrl: string | null = null;
+    void loadPrivateAvatar(
+      stream,
+      `/api/appointment/appointments/${encodeURIComponent(appointmentId)}/patient-avatar`,
+      signal,
+    ).then((url) => {
+      if (!url) return;
+      if (signal.aborted) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      objectUrl = url;
+      setPatientAvatar({ appointmentId, url });
+    }).catch(() => {
+      // Avatar failures are independent of opening the consultation.
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [appointmentId, stream]);
+
+  // Lịch khám đã hoàn tất và thao tác xem kết quả
   const pastVisitColumns: ColumnsType<Appointment> = [
     {
       title: 'Mã lịch hẹn',
       dataIndex: 'appointmentCode',
       key: 'appointmentCode',
-      width: 170,
-      render: (code, row) => (
-        <a
-          onClick={() => setSelectedPastVisit(row)}
-          style={{ fontWeight: 700, color: '#0B5CAD', cursor: 'pointer' }}
-        >
-          {code}
-        </a>
-      ),
+      width: 190,
+      render: (code) => <strong style={{ color: '#0B5CAD' }}>{code}</strong>,
     },
     {
       title: 'Thời gian khám',
       key: 'time',
-      width: 150,
+      width: 175,
       render: (_, row) => (
         <div>
           <strong>
             {row.startAt
-              ? new Date(row.startAt).toLocaleDateString('vi-VN')
+              ? dayjs(row.startAt).format('DD/MM/YYYY')
               : '—'}
           </strong>
           <div style={{ fontSize: 11, color: '#64748b' }}>
             {row.startAt
-              ? new Date(row.startAt).toLocaleTimeString('vi-VN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
+              ? dayjs(row.startAt).format('HH:mm')
               : ''}
           </div>
         </div>
       ),
     },
     {
-      title: 'Dịch vụ y tế',
+      title: 'Dịch vụ & phòng khám',
       key: 'service',
       render: (_, row) => (
         <div>
@@ -1206,40 +1365,79 @@ export function DoctorConsultationDetail({
             {row.pricing?.serviceName || 'Khám chuyên khoa'}
           </strong>
           <div style={{ fontSize: 12, color: '#64748b' }}>
-            {row.roomCode || 'P.207'} - {row.roomName || 'Sản Phụ khoa'}
+            {row.roomCode ? `${row.roomCode} · ` : ''}{row.roomName || 'Phòng khám'}
           </div>
         </div>
       ),
     },
     {
-      title: 'Trạng thái',
-      key: 'status',
-      width: 130,
-      render: (_, row) => (
-        <Tag color={row.status === 'COMPLETED' ? 'green' : 'blue'}>
-          {row.status === 'COMPLETED' ? '✓ Đã hoàn tất' : row.status}
-        </Tag>
-      ),
+      title: 'Bác sĩ khám',
+      key: 'doctor',
+      width: 200,
+      render: (_, row) => {
+        const doctorId = row.assignedDoctorId;
+        const name =
+          (row as any).assignedDoctorName ||
+          (row as any).doctorName ||
+          (doctorId ? doctorNamesById[doctorId] : undefined) ||
+          (doctorId && doctorId === doctor?.id ? doctor?.profile?.fullName : undefined);
+        return <span style={{ color: '#263951' }}>{name || 'Chưa cập nhật'}</span>;
+      },
     },
     {
       title: 'Thao tác',
       key: 'action',
-      width: 120,
-      render: (_, row) => (
-        <Button
-          size="small"
-          type="link"
-          style={{ padding: 0, fontWeight: 600, color: '#0B5CAD' }}
-          onClick={() => setSelectedPastVisit(row)}
-        >
-          Xem chi tiết ➔
-        </Button>
-      ),
+      width: 300,
+      render: (_, row) => {
+        const historicalEncounterId = getPastEncounterId(row);
+        const reportLoading = loadingPastReportId === String(row.id || historicalEncounterId);
+        return (
+          <Space wrap size={8}>
+            <Button
+              size="small"
+              type="primary"
+              icon={<FilePdfOutlined />}
+              loading={reportLoading}
+              disabled={!historicalEncounterId}
+              onClick={() => void handleOpenPastReport(row)}
+            >
+              Kết quả khám
+            </Button>
+            <Button
+              size="small"
+              icon={<ExperimentOutlined />}
+              disabled={!historicalEncounterId}
+              style={{
+                color: '#722ed1',
+                borderColor: '#d3adf7',
+                background: '#f9f0ff',
+                fontWeight: 600,
+              }}
+              onClick={() => {
+                setClsResultsTarget({
+                  encounterId: historicalEncounterId,
+                  appointmentCode: row.appointmentCode,
+                });
+                setClsResultModalOpen(true);
+              }}
+            >
+              Kết quả cận lâm sàng
+            </Button>
+          </Space>
+        );
+      },
     },
   ];
 
   return (
     <div className="doctor-consultation-container">
+      <Button
+        icon={<ArrowLeftOutlined />}
+        onClick={onBack}
+        className="consultation-btn-back"
+      >
+        Về bàn khám
+      </Button>
       {refreshError && (
         <Alert
           type="warning"
@@ -1260,22 +1458,8 @@ export function DoctorConsultationDetail({
       )}
       {/* ─── THẺ HỒ SƠ KHÁM BỆNH & THÔNG TIN HÀNH CHÍNH (GỘP CHUNG 1 KHỐI DUY NHẤT) ─── */}
       <div className="consultation-patient-card">
-        {/* Header Row: Nút Quay lại nổi bật, Thông tin bệnh nhân & Thao tác ca khám */}
         <div className="patient-card-header">
           <div className="patient-primary-info">
-            {/* Nút Quay lại thiết kế sắc nét, nổi bật, đặt tại đầu thẻ hồ sơ */}
-            <Button
-              icon={
-                <ArrowLeftOutlined style={{ fontSize: 14, fontWeight: 700 }} />
-              }
-              onClick={onBack}
-              className="consultation-btn-back"
-            >
-              Quay lại
-            </Button>
-
-            <div className="back-btn-divider" />
-
             <div className="patient-avatar-box">
               {patientAvatarUrl ? (
                 <img
@@ -1284,6 +1468,7 @@ export function DoctorConsultationDetail({
                     patientInfo?.name || appointment.patientName || 'Bệnh nhân'
                   }
                   className="patient-avatar-img"
+                  onError={() => setPatientAvatar(null)}
                 />
               ) : (
                 <UserOutlined className="patient-avatar-icon" />
@@ -1296,19 +1481,11 @@ export function DoctorConsultationDetail({
                   {patientInfo?.name || appointment.patientName || 'Bệnh nhân'}
                 </h2>
                 <span className="patient-sub-demographic">
-                  {patientInfo?.gender || 'Chưa cập nhật giới tính'} · {patientAge === null ? 'Chưa có tuổi' : `${patientAge} tuổi`} (
+                  {patientAge === null ? 'Chưa có tuổi' : `${patientAge} tuổi`} (
                   {patientInfo?.dob
                     ? new Date(patientInfo.dob).toLocaleDateString('vi-VN')
                     : '—'}
                   )
-                </span>
-              </div>
-
-              <div className="patient-service-row">
-                <span className="service-text">
-                  <strong>Dịch vụ y tế:</strong>{' '}
-                  {appointment.pricing?.serviceName ||
-                    'Khám thai chuyên gia & tư vấn dinh dưỡng cá thể hóa'}
                 </span>
               </div>
 
@@ -1353,12 +1530,6 @@ export function DoctorConsultationDetail({
                 📤 Chờ duyệt
               </span>
             )}
-            {isFinalized && (
-              <span className="consultation-status-pill is-completed">
-                ✓ Đã hoàn tất ca khám
-              </span>
-            )}
-
             {/* Nút bắt đầu khám bệnh */}
             {canStart && (
               <Button
@@ -1366,8 +1537,8 @@ export function DoctorConsultationDetail({
                 icon={<PlayCircleOutlined />}
                 loading={busy}
                 style={{
-                  background: '#10b981',
-                  borderColor: '#10b981',
+                  background: '#0B5CAD',
+                  borderColor: '#0B5CAD',
                   fontWeight: 700,
                   height: 38,
                 }}
@@ -1387,15 +1558,10 @@ export function DoctorConsultationDetail({
                 onConfirm={handleFinalize}
               >
                 <Button
+                  className="consultation-finalize-button"
                   type="primary"
                   icon={<CheckCircleOutlined />}
                   loading={busy}
-                  style={{
-                    background: '#0B5CAD',
-                    borderColor: '#0B5CAD',
-                    fontWeight: 700,
-                    height: 38,
-                  }}
                 >
                   Hoàn tất ca khám
                 </Button>
@@ -1416,36 +1582,6 @@ export function DoctorConsultationDetail({
                 >
                   ✓ Đã hoàn tất ca khám
                 </Tag>
-                <Button
-                  icon={<ExperimentOutlined />}
-                  onClick={() => setClsResultModalOpen(true)}
-                  style={{
-                    color: '#0d9488',
-                    borderColor: '#99f6e4',
-                    background: '#f0fdfa',
-                    fontWeight: 700,
-                    height: 38,
-                    borderRadius: 8,
-                  }}
-                >
-                  Xem Kết Quả Cận Lâm Sàng
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<FilePdfOutlined />}
-                  onClick={handleOpenReportPdf}
-                  loading={busy}
-                  style={{
-                    background: '#0B5CAD',
-                    borderColor: '#0B5CAD',
-                    fontWeight: 700,
-                    height: 38,
-                    borderRadius: 8,
-                    boxShadow: '0 2px 6px rgba(11, 92, 173, 0.25)',
-                  }}
-                >
-                  Xem Phiếu Khám & Kết Quả (PDF)
-                </Button>
               </Space>
             )}
           </div>
@@ -1496,7 +1632,7 @@ export function DoctorConsultationDetail({
             <div className="patient-admin-item">
               <span className="meta-label">SỐ ĐIỆN THOẠI</span>
               <strong className="meta-val">
-                {patientInfo?.phone || appointment.patientPhone || 'Chưa cập nhật'}
+                {displayVietnamesePhones(patientInfo?.phone || appointment.patientPhone) || 'Chưa cập nhật'}
               </strong>
             </div>
           </div>
@@ -1515,11 +1651,20 @@ export function DoctorConsultationDetail({
             <div className="patient-admin-item item-wide">
               <span className="meta-label">NGƯỜI THÂN LIÊN HỆ</span>
               <span className="meta-val-full">
-                {patientInfo?.emergencyContact ||
+                {displayVietnamesePhones(patientInfo?.emergencyContact) ||
                   'Chưa cập nhật'}
               </span>
             </div>
           </div>
+
+            <div className="patient-admin-row-2 patient-admin-service-row">
+              <div className="patient-admin-item item-wide">
+                <span className="meta-label">DỊCH VỤ Y TẾ</span>
+                <span className="meta-val-full">
+                  {appointment.pricing?.serviceName || 'Khám thai chuyên gia'}
+                </span>
+              </div>
+            </div>
         </div>
       </div>
 
@@ -1579,10 +1724,6 @@ export function DoctorConsultationDetail({
                           <span className="vitals-auto-status is-saving">
                             <LoadingOutlined spin /> Đang lưu hồ sơ...
                           </span>
-                        ) : saveStatus === 'saved' ? (
-                          <span className="vitals-auto-status is-saved">
-                            <CheckCircleFilled /> Đã tự động lưu
-                          </span>
                         ) : saveStatus === 'error' ? (
                           <span
                             className="vitals-auto-status is-error"
@@ -1594,11 +1735,11 @@ export function DoctorConsultationDetail({
                           >
                             <WarningOutlined /> Chưa lưu được (Thử lại)
                           </span>
-                        ) : (
+                        ) : saveStatus === 'idle' ? (
                           <span className="vitals-auto-status is-idle">
                             <CheckCircleOutlined /> Tự động lưu
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 
@@ -1997,10 +2138,6 @@ export function DoctorConsultationDetail({
                           <span className="vitals-auto-status is-saving">
                             <LoadingOutlined spin /> Đang lưu chẩn đoán...
                           </span>
-                        ) : diagSaveStatus === 'saved' ? (
-                          <span className="vitals-auto-status is-saved">
-                            <CheckCircleFilled /> Đã tự động lưu chẩn đoán
-                          </span>
                         ) : diagSaveStatus === 'error' ? (
                           <span
                             className="vitals-auto-status is-error"
@@ -2012,11 +2149,11 @@ export function DoctorConsultationDetail({
                           >
                             <WarningOutlined /> Chưa lưu được (Thử lại)
                           </span>
-                        ) : (
+                        ) : diagSaveStatus === 'idle' ? (
                           <span className="vitals-auto-status is-idle">
                             <CheckCircleOutlined /> Tự động lưu chẩn đoán
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 
@@ -2053,15 +2190,6 @@ export function DoctorConsultationDetail({
                             Chẩn đoán lâm sàng & Kết luận của bác sĩ:
                           </strong>
                         </div>
-                        <span
-                          style={{
-                            fontSize: 12,
-                            color: '#6366f1',
-                            fontStyle: 'italic',
-                          }}
-                        >
-                          (Hệ thống tự động lưu vào bệnh án khi gõ)
-                        </span>
                       </div>
 
                       <Input.TextArea
@@ -2127,11 +2255,11 @@ export function DoctorConsultationDetail({
                           <>
                             <Button
                               icon={<ExperimentOutlined />}
-                              onClick={() => setClsResultModalOpen(true)}
+                              onClick={openCurrentClsResults}
                               style={{
-                                color: '#0d9488',
-                                borderColor: '#99f6e4',
-                                background: '#f0fdfa',
+                                color: '#fff',
+                                borderColor: '#722ed1',
+                                background: '#722ed1',
                                 fontWeight: 700,
                               }}
                             >
@@ -2157,10 +2285,10 @@ export function DoctorConsultationDetail({
                             onConfirm={handleFinalize}
                           >
                             <Button
+                              className="consultation-finalize-button"
                               type="primary"
                               icon={<CheckCircleOutlined />}
                               loading={busy}
-                              style={{ background: '#0B5CAD', fontWeight: 700 }}
                             >
                               Hoàn tất ca khám
                             </Button>
@@ -2172,8 +2300,8 @@ export function DoctorConsultationDetail({
                             icon={<PlayCircleOutlined />}
                             loading={busy}
                             style={{
-                              background: '#10b981',
-                              borderColor: '#10b981',
+                              background: '#0B5CAD',
+                              borderColor: '#0B5CAD',
                               fontWeight: 700,
                             }}
                             onClick={handleStartEncounter}
@@ -2195,63 +2323,24 @@ export function DoctorConsultationDetail({
               key: 'history',
               label: (
                 <span style={{ fontWeight: 700 }}>
-                  <HistoryOutlined /> 2. Tiền Sử & Lịch Sử Khám Cũ (
-                  {pastAppointments.length})
+                  <HistoryOutlined /> Lịch sử khám
                 </span>
               ),
               children: (
                 <div className="history-tab-container">
-                  {/* Section 1: Tiền sử bệnh nền mạn tính & can thiệp phẫu thuật */}
                   <div className="consultation-section-box">
-                    <div className="consultation-section-title">
-                      <SafetyCertificateOutlined style={{ color: '#10b981' }} />
-                      Hồ sơ tiền sử y khoa & Bệnh nền:
-                    </div>
-
-                    <div className="history-profile-grid">
-                      <div className="history-profile-card">
-                        <span className="hp-title">
-                          Bệnh lý mạn tính trước mang thai
-                        </span>
-                        <strong className="hp-val">
-                          Không ghi nhận bệnh nền mạn tính
-                        </strong>
-                        <p className="hp-desc">
-                          Huyết áp cơ bản bình thường, không có tiền sử đái tháo
-                          đường, tim mạch hay bệnh lý tuyến giáp.
-                        </p>
+                    {historyLoading ? (
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+                        <Spin />
                       </div>
-
-                      <div className="history-profile-card">
-                        <span className="hp-title">
-                          Tiền sử phẫu thuật & Can thiệp
-                        </span>
-                        <strong className="hp-val">
-                          Chưa có vết mổ lấy thai cũ
-                        </strong>
-                        <p className="hp-desc">
-                          Chưa từng phẫu thuật vùng chậu, bóc u xơ tử cung hay u
-                          nang buồng trứng.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Section 2: Danh sách các đợt khám trước tại bệnh viện */}
-                  <div className="consultation-section-box">
-                    <div className="consultation-section-title">
-                      <HistoryOutlined style={{ color: '#0B5CAD' }} />
-                      Lịch sử các lần khám trước tại viện (
-                      {pastAppointments.length} lần):
-                    </div>
-
-                    {pastAppointments.length > 0 ? (
+                    ) : pastAppointments.length > 0 ? (
                       <div className="history-visits-table-wrap">
                         <Table<Appointment>
                           rowKey="id"
                           columns={pastVisitColumns}
                           dataSource={pastAppointments}
                           pagination={false}
+                          loading={historyLoading}
                           size="middle"
                         />
                       </div>
@@ -2264,22 +2353,14 @@ export function DoctorConsultationDetail({
                           borderRadius: 10,
                         }}
                       >
-                        <FileDoneOutlined
-                          style={{
-                            fontSize: 36,
-                            color: '#94a3b8',
-                            marginBottom: 12,
-                          }}
+                        <HistoryOutlined
+                          style={{ fontSize: 36, color: '#94a3b8', marginBottom: 12 }}
                         />
-                        <Title
-                          level={5}
-                          style={{ margin: 0, color: '#334155' }}
-                        >
-                          Chưa có lịch sử khám cũ tại chuyên khoa
-                        </Title>
+                        <div style={{ fontSize: 16, fontWeight: 700, color: '#334155' }}>
+                          Chưa có lịch khám nào đã hoàn tất
+                        </div>
                         <Text type="secondary" style={{ fontSize: 13 }}>
-                          Đây là đợt khám đầu tiên của bệnh nhân tại Bệnh viện
-                          Phụ sản Tâm An Hospital.
+                          Lịch khám đang chờ, đang thực hiện hoặc đã hủy không hiển thị ở đây.
                         </Text>
                       </div>
                     )}
@@ -2301,57 +2382,6 @@ export function DoctorConsultationDetail({
         {pretermContextError && <Alert type="warning" showIcon style={{ marginTop: 12 }} title={pretermContextError} />}
       </div>
 
-      {/* ─── MODAL XEM CHI TIẾT LƯỢT KHÁM CŨ ─── */}
-      <Modal
-        title={`Chi tiết lịch hẹn khám cũ: ${selectedPastVisit?.appointmentCode || ''}`}
-        open={Boolean(selectedPastVisit)}
-        onCancel={() => setSelectedPastVisit(null)}
-        footer={[
-          <Button
-            key="close"
-            type="primary"
-            onClick={() => setSelectedPastVisit(null)}
-          >
-            Đóng
-          </Button>,
-        ]}
-        width={700}
-      >
-        {selectedPastVisit && (
-          <Descriptions
-            bordered
-            column={1}
-            size="small"
-            style={{ marginTop: 12 }}
-          >
-            <Descriptions.Item label="Mã lịch hẹn">
-              <strong>{selectedPastVisit.appointmentCode}</strong>
-            </Descriptions.Item>
-            <Descriptions.Item label="Thời gian khám">
-              {selectedPastVisit.startAt
-                ? new Date(selectedPastVisit.startAt).toLocaleString('vi-VN')
-                : '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Dịch vụ y tế">
-              {selectedPastVisit.pricing?.serviceName || 'Khám chuyên khoa'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Phòng khám">
-              {selectedPastVisit.roomCode || 'P.207'} -{' '}
-              {selectedPastVisit.roomName || 'Sản Phụ khoa'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Trạng thái">
-              <Tag color="green">✓ Đã hoàn tất</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Tóm tắt chẩn đoán & Kết luận cũ">
-              Khám thai định kỳ chuẩn y khoa (Z34.8), thai nhi phát triển theo
-              bách phân vị chuẩn, tim thai đều rõ 145 bpm, cử động thai tốt.
-              Hướng dẫn thai phụ tiếp tục bổ sung vi chất và hẹn tái khám theo
-              lịch.
-            </Descriptions.Item>
-          </Descriptions>
-        )}
-      </Modal>
-
       {/* MODAL XEM & IN PHIẾU KẾT QUẢ KHÁM BỆNH PDF CHUẨN A4 */}
       <MedicalReportModal
         open={isReportModalOpen}
@@ -2368,12 +2398,22 @@ export function DoctorConsultationDetail({
         fileName={reportFileName}
       />
 
+      <MedicalReportModal
+        open={pastReportOpen}
+        onClose={() => setPastReportOpen(false)}
+        documentId={pastReportTarget?.documentId || null}
+        encounterId={pastReportTarget?.encounterId || null}
+        appointmentCode={pastReportTarget?.appointmentCode || ''}
+        patientName={pastReportTarget?.patientName || ''}
+        fileName={pastReportTarget?.fileName || ''}
+      />
+
       {/* MODAL XEM TẤT CẢ FILE KẾT QUẢ CHỈ ĐỊNH CẬN LÂM SÀNG */}
       <ClinicalOrdersResultModal
         open={clsResultModalOpen}
         onClose={() => setClsResultModalOpen(false)}
-        encounterId={encId}
-        appointmentCode={appointment?.appointmentCode}
+        encounterId={clsResultsTarget?.encounterId || encId}
+        appointmentCode={clsResultsTarget?.appointmentCode || appointment?.appointmentCode}
         patientName={String(
           patientInfo?.name ||
             appointment.patientNameSnapshot ||

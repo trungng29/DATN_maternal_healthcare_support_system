@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeftOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -40,6 +41,7 @@ import 'dayjs/locale/vi';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { navigate, usePathname } from '../../../app/navigation';
 import { listAllDoctorAppointments, type Appointment } from '../../../services/appointment';
+import type { Requester } from '../../../services/catalog';
 import { listAllDoctorEncounters, type Encounter } from '../../../services/clinical';
 import {
   callReceptionNext,
@@ -51,6 +53,7 @@ import {
 import { getMyDoctor, type MyDoctor } from '../../../services/doctor';
 import { UserChip } from '../../../shared/components/navigation/UserChip';
 import { NotificationBell } from '../../../shared/components/notifications/NotificationBell';
+import { PortalBrand } from '../../../shared/components/portal/PortalBrand';
 import { DoctorDeskStatsStrip } from '../components/DoctorDeskStatsStrip';
 import { DoctorDeskTable, type DoctorDeskRow } from '../components/DoctorDeskTable';
 import { DoctorConsultationDetail, type PatientDemographic } from '../components/DoctorConsultationDetail';
@@ -63,6 +66,15 @@ import '../../../styles/doctor-desk.css';
 
 dayjs.locale('vi');
 const { Text, Title } = Typography;
+
+function withDeskRequestTimeout(request: Requester, signal: AbortSignal): Requester {
+  return async <T,>(path: string, init?: RequestInit) => {
+    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+    const result = await request<T>(path, { ...init, signal: requestSignal });
+    requestSignal.throwIfAborted();
+    return result;
+  };
+}
 
 // Mapping fallback thông tin hành chính bệnh nhân
 function DoctorDesk() {
@@ -88,8 +100,11 @@ function DoctorDesk() {
   const [stages, setStages] = useState<ReceptionQueueStage[]>([]);
   const [tickets, setTickets] = useState<ReceptionQueueTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [appointmentsError, setAppointmentsError] = useState(false);
   const [callingNext, setCallingNext] = useState(false);
   const [reloadTrigger, setReloadTrigger] = useState(0);
+  const reloadTimer = useRef<number | undefined>(undefined);
+  const ticketRefreshTimer = useRef<number | undefined>(undefined);
 
   // Filter & Search
   const [selectedDate, setSelectedDate] = useState(dayjs());
@@ -103,60 +118,85 @@ function DoctorDesk() {
 
   // 1. Tải thông tin bác sĩ & phòng khám
   useEffect(() => {
-    let active = true;
-    getMyDoctor(request)
+    const controller = new AbortController();
+    getMyDoctor(withDeskRequestTimeout(request, controller.signal))
       .then((d) => {
-        if (active) setDoctor(d);
+        if (!controller.signal.aborted) setDoctor(d);
       })
-      .catch((err) => console.error('Error fetching doctor profile:', err));
-    return () => {
-      active = false;
-    };
+      .catch((err) => {
+        if (!controller.signal.aborted) console.error('Error fetching doctor profile:', err);
+      });
+    return () => controller.abort();
   }, [request]);
 
-  // 2. Tải danh sách lịch hẹn, encounters và hàng đợi phòng khám
-  const loadData = useCallback(async () => {
-    try {
-      const [apts, encs, allStages] = await Promise.all([
-        listAllDoctorAppointments(request).catch(() => []),
-        listAllDoctorEncounters(request).catch(() => []),
-        listReceptionQueueStages(request).catch(() => []),
-      ]);
-
-      setAppointments(apts);
-      setEncounters(encs);
-      setStages(allStages);
-
-      // Tìm stage của phòng bác sĩ (chuyên khoa Sản Phụ khoa / Khám bệnh)
-      const targetRoom = doctor?.roomCode || 'P.201';
-      const myStage =
-        allStages.find((s) => s.code === 'CONSULTATION' || s.name?.includes('Khám')) ||
-        allStages.find((s) => s.roomCode === targetRoom) ||
-        allStages[0];
-
-      if (myStage?.id) {
-        const stageTickets = await listReceptionStageTickets(request, myStage.id).catch(() => []);
-        setTickets(stageTickets);
-      }
-    } catch (err) {
-      console.error('Error loading doctor workspace data:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [request, doctor?.roomCode]);
+  const targetRoom = doctor?.roomCode || 'P.201';
+  const queueStage =
+    stages.find((s) => s.code === 'CONSULTATION' || s.name?.includes('Khám')) ||
+    stages.find((s) => s.roomCode === targetRoom) ||
+    stages[0];
+  const queueStageId = queueStage?.id;
 
   useEffect(() => {
-    loadData();
-  }, [loadData, reloadTrigger]);
+    const controller = new AbortController();
+    const fetchDesk = withDeskRequestTimeout(request, controller.signal);
+
+    void listAllDoctorAppointments(fetchDesk).then((result) => {
+      if (controller.signal.aborted) return;
+      setAppointments(result);
+      setAppointmentsError(false);
+    }).catch(() => {
+      if (!controller.signal.aborted) setAppointmentsError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+
+    void listAllDoctorEncounters(fetchDesk).then((result) => {
+      if (!controller.signal.aborted) setEncounters(result);
+    }).catch((err) => {
+      if (!controller.signal.aborted) console.error('Error loading doctor encounters:', err);
+    });
+
+    void listReceptionQueueStages(fetchDesk).then((result) => {
+      if (!controller.signal.aborted) setStages(result);
+    }).catch((err) => {
+      if (!controller.signal.aborted) console.error('Error loading queue stages:', err);
+    });
+
+    return () => controller.abort();
+  }, [request, reloadTrigger]);
 
   useEffect(() => {
-    const refresh = () => { void loadData(); };
-    window.addEventListener('notifications:arrived', refresh);
-    return () => window.removeEventListener('notifications:arrived', refresh);
-  }, [loadData]);
+    if (!queueStageId) return;
+    const controller = new AbortController();
+    const fetchDesk = withDeskRequestTimeout(request, controller.signal);
+    void listReceptionStageTickets(fetchDesk, queueStageId).then((result) => {
+      if (!controller.signal.aborted) setTickets(result);
+    }).catch((err) => {
+      if (!controller.signal.aborted) console.error('Error loading queue tickets:', err);
+    });
+    return () => controller.abort();
+  }, [request, queueStageId, reloadTrigger]);
+
+  const refreshDesk = useCallback(() => {
+    if (reloadTimer.current !== undefined) return;
+    reloadTimer.current = window.setTimeout(() => {
+      reloadTimer.current = undefined;
+      setReloadTrigger((n) => n + 1);
+    }, 180);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('notifications:arrived', refreshDesk);
+    return () => {
+      window.removeEventListener('notifications:arrived', refreshDesk);
+      window.clearTimeout(reloadTimer.current);
+      reloadTimer.current = undefined;
+      window.clearTimeout(ticketRefreshTimer.current);
+    };
+  }, [refreshDesk]);
 
   // 3. Tích hợp SSE Realtime Stream (đồng bộ 2 chiều tức thì khi Lễ tân check-in)
-  const { isLive } = useDoctorRealtime({
+  useDoctorRealtime({
     doctorId: doctor?.id,
     roomCode: doctor?.roomCode || undefined,
     selectedDateStr,
@@ -180,12 +220,11 @@ function DoctorDesk() {
       );
 
       // Tải lại toàn bộ dữ liệu bàn khám & số thứ tự ngay lập tức
-      loadData();
+      refreshDesk();
 
       // Refetch nhẹ sau 800ms để đảm bảo số vé STT từ queue-service đã cấp xong hoàn chỉnh
-      setTimeout(() => {
-        loadData();
-      }, 800);
+      window.clearTimeout(ticketRefreshTimer.current);
+      ticketRefreshTimer.current = window.setTimeout(refreshDesk, 800);
     },
     onAppointmentUpdate: (evt) => {
       setAppointments((cur) =>
@@ -200,11 +239,9 @@ function DoctorDesk() {
           return a;
         })
       );
-      loadData();
+      refreshDesk();
     },
-    onRefetch: () => {
-      loadData();
-    },
+    onRefetch: refreshDesk,
   });
 
   // Bản đồ vé STT theo appointmentId
@@ -339,31 +376,25 @@ function DoctorDesk() {
 
   // 3. Tác vụ: 📢 GỌI SỐ TIẾP THEO (Call Next)
   const handleCallNext = async () => {
-    const targetRoom = doctor?.roomCode || 'P.201';
-    const myStage =
-      stages.find((s) => s.code === 'CONSULTATION' || s.name?.includes('Khám')) ||
-      stages.find((s) => s.roomCode === targetRoom) ||
-      stages[0];
-
-    if (!myStage?.id) {
+    if (!queueStage?.id) {
       message.warning('Chưa cấu hình hàng đợi cho phòng khám này.');
       return;
     }
 
     setCallingNext(true);
     try {
-      const called = await callReceptionNext(request, myStage.id);
+      const called = await callReceptionNext(request, queueStage.id);
       if (called && called.ticketCode) {
         notification.success({
           message: '📢 Đã gọi số thứ tự tiếp theo',
-          description: `Mời số phiếu ${called.ticketCode} vào ${doctor?.roomCode || myStage.name || 'phòng khám'}.`,
+          description: `Mời số phiếu ${called.ticketCode} vào ${doctor?.roomCode || queueStage.name || 'phòng khám'}.`,
           placement: 'topRight',
           duration: 4,
         });
       } else {
         message.info('Hàng đợi hiện tại không còn bệnh nhân nào đang chờ.');
       }
-      setReloadTrigger((n) => n + 1);
+      refreshDesk();
     } catch (err: any) {
       message.error(err?.message || 'Không thể gọi số kế tiếp lúc này.');
     } finally {
@@ -407,52 +438,22 @@ function DoctorDesk() {
       }}
     >
       <div className="doctor-desk-container">
-        <div className="doctor-desk-wrapper">
-          {/* ─── TOP COMPACT HEADER BAR ─── */}
-          <header className="doctor-desk-header">
-            {/* Left: Brand Logo + Slogan (Khớp chuẩn 100% với Cổng Bệnh Nhân localhost:3000) */}
-            <div
-              className="portal-brand"
+        <header className="doctor-desk-header">
+          <div className="portal-container doctor-desk-header-inner">
+            <button
+              className="doctor-header-brand"
+              type="button"
+              aria-label="Bệnh viện Phụ sản Tâm An — Về bàn khám"
               onClick={() => {
                 setViewMode('desk');
                 setSelectedRow(null);
+                navigate('/workspace/doctor/overview');
               }}
-              title="Về bàn làm việc bác sĩ"
             >
-              <img
-                src="/brand/logo-symbol-clean.png"
-                alt="Bệnh viện Phụ sản Tâm An"
-                className="portal-brand-symbol"
-              />
-              <div className="portal-brand-typography">
-                <div className="portal-brand-heading">
-                  <span className="brand-name-main">TÂM AN</span>
-                  <span className="brand-badge-sub">HOSPITAL</span>
-                </div>
-                <span className="portal-brand-slogan-text">
-                  Trọn vẹn yêu thương, vẹn toàn <strong className="slogan-accent">yên tâm</strong>
-                </span>
-              </div>
-            </div>
+              <PortalBrand />
+            </button>
 
-            {/* Right: Room Tag, Realtime Status, Action Button & UserChip */}
-            <div className="doctor-header-actions">
-              {/* Room Chip (Tách riêng, chỉ hiển thị mã phòng P.207) */}
-              <div className="doctor-header-room-chip">
-                <span>Phòng</span>
-                <strong>{doctor?.roomCode || 'P.207'}</strong>
-              </div>
-
-              {/* Status Chip (Tách riêng trạng thái Trực tuyến) */}
-              <div
-                className={`doctor-header-live-chip ${isLive ? 'is-live' : 'is-connecting'}`}
-                title={isLive ? 'Đang kết nối luồng sự kiện thời gian thực (SSE)' : 'Đang kết nối lại luồng sự kiện...'}
-              >
-                <span className="live-dot" />
-                <span>{isLive ? 'Trực tuyến' : 'Đang kết nối...'}</span>
-              </div>
-
-              {/* Primary Call Next Button */}
+            <div className="doctor-header-commands">
               <Button
                 type="primary"
                 icon={<SoundOutlined />}
@@ -462,23 +463,22 @@ function DoctorDesk() {
               >
                 Gọi số tiếp theo
               </Button>
+              <Button
+                icon={<MedicineBoxOutlined />}
+                className="doctor-btn-prediction"
+                onClick={() => {
+                  setViewMode('prediction');
+                  navigate('/workspace/doctor/prediction');
+                }}
+              >
+                Dự đoán sinh non
+              </Button>
+            </div>
 
+            <div className="doctor-header-account">
               <NotificationBell />
-
-              <Button icon={<MedicineBoxOutlined />} onClick={() => {
-                setViewMode('prediction');
-                navigate('/workspace/doctor/prediction');
-              }}>Dự đoán sinh non</Button>
-
-              {/* UserChip với ảnh thật của bác sĩ và ẩn link trang chủ */}
               <UserChip
-                displayName={
-                  doctor?.profile?.fullName
-                    ? (doctor.profile.fullName.startsWith('BS')
-                        ? doctor.profile.fullName
-                        : `BS. ${doctor.profile.fullName}`)
-                    : undefined
-                }
+                displayName={doctor?.profile?.fullName}
                 avatarUrl={doctor?.profile?.photoUrl}
                 showWorkspaceLink={false}
                 onLogout={handleLogout}
@@ -490,19 +490,26 @@ function DoctorDesk() {
                 ]}
               />
             </div>
-          </header>
+          </div>
+        </header>
 
+        <main className="portal-container doctor-desk-wrapper">
           {/* ─── CONDITIONAL VIEW CONTENT ─── */}
           {viewMode === 'prediction' && <>
-            <Button onClick={() => {
+            <Button
+              className="preterm-back-button"
+              icon={<ArrowLeftOutlined />}
+              onClick={() => {
               setViewMode('desk');
               navigate('/workspace/doctor/overview');
-            }}>Về bàn khám</Button>
+              }}
+            >
+              Về bàn khám
+            </Button>
             <DoctorPretermPrediction request={request} />
           </>}
           {viewMode === 'desk' && (
-            <>
-              {/* 1. Queue Stats Strip */}
+            <section className="doctor-queue-panel" aria-label="Hàng đợi khám">
               <DoctorDeskStatsStrip
                 currentServing={stats.currentServing}
                 waitingCount={stats.waitingCount}
@@ -510,8 +517,7 @@ function DoctorDesk() {
                 completedCount={stats.completedCount}
               />
 
-              {/* 2. Main Desk Table Card */}
-              <div className="doctor-table-card">
+              <div className="doctor-queue-content">
                 {/* Table Toolbar & Filters */}
                 <div className="doctor-table-toolbar">
                   {/* Left: Filter Tabs */}
@@ -538,20 +544,18 @@ function DoctorDesk() {
                   </Radio.Group>
 
                   {/* Right: Date Picker & Search Input */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div className="doctor-table-search-controls">
                     <DatePicker
                       value={selectedDate}
                       onChange={(d) => d && setSelectedDate(d)}
                       format="DD/MM/YYYY"
                       allowClear={false}
-                      style={{ width: 140 }}
                     />
                     <Input
                       placeholder="Tìm theo tên BN, STT, mã phiếu..."
                       prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      style={{ width: 260 }}
                       allowClear
                     />
                   </div>
@@ -561,11 +565,13 @@ function DoctorDesk() {
                 <DoctorDeskTable
                   rows={filteredRows}
                   loading={loading}
+                  error={appointmentsError}
+                  onRetry={refreshDesk}
                   onOpenClinical={handleOpenClinical}
                 />
               </div>
 
-            </>
+            </section>
           )}
 
           {/* 3. Giao diện Chi tiết Ca khám Bệnh nhân (thay thế hoàn toàn Drawer) */}
@@ -578,13 +584,14 @@ function DoctorDesk() {
               allEncounters={encounters}
               doctor={doctor}
               request={request}
+              stream={auth.stream}
               onBack={() => {
                 setViewMode('desk');
                 setSelectedRow(null);
-                loadData();
+                refreshDesk();
               }}
               onReload={() => {
-                setReloadTrigger((n) => n + 1);
+                refreshDesk();
               }}
             />
           )}
@@ -606,7 +613,7 @@ function DoctorDesk() {
               <DoctorWorkspace section="consultations" request={request} userId={auth.user?.userId} />
             </div>
           )}
-        </div>
+        </main>
       </div>
     </ConfigProvider>
   );

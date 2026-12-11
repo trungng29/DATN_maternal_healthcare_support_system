@@ -7,17 +7,7 @@
  */
 
 import { getSessionStorageKey } from '../app/AuthSessionProvider';
-
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
-
-export function resolveStreamUrl(pathOrUrl: string): string {
-  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
-    return pathOrUrl;
-  }
-  const cleanPath = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-  return `${API_BASE_URL}${cleanPath}`;
-}
+import { resolveStreamUrl } from './apiUrls';
 
 export function getStoredAccessToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -104,21 +94,19 @@ export function subscribeToRealtimeStream(
   async function connect() {
     if (isCancelled) return;
 
+    const controller = new AbortController();
+    activeAbortController = controller;
+    const connectionTimeout = setTimeout(() => controller.abort(), 12000);
     try {
       onStatusChange?.('CONNECTING');
-      activeAbortController = new AbortController();
 
       let response: Response;
 
       if (streamFn) {
-        response = await streamFn(url, activeAbortController.signal);
+        response = await streamFn(url, controller.signal);
       } else {
         const token = await (getToken ? getToken() : getStoredAccessToken());
-        if (!token) {
-          // Chưa có token đăng nhập, đợi 3s rồi kiểm tra lại
-          retryTimeoutId = setTimeout(connect, 3000);
-          return;
-        }
+        if (!token) return;
 
         const fullUrl = resolveStreamUrl(url);
         response = await fetch(fullUrl, {
@@ -127,16 +115,12 @@ export function subscribeToRealtimeStream(
             Authorization: `Bearer ${token}`,
             Accept: 'text/event-stream',
           },
-          signal: activeAbortController.signal,
+          signal: controller.signal,
         });
       }
 
-      if (response.status === 401) {
-        // Token hết hạn, chờ kết nối lại sau 2s
-        onStatusChange?.('DISCONNECTED');
-        retryTimeoutId = setTimeout(connect, 2000);
-        return;
-      }
+      clearTimeout(connectionTimeout);
+      if (response.status === 401) return;
 
       const contentType = response.headers.get('content-type') ?? '';
       if (
@@ -201,6 +185,7 @@ export function subscribeToRealtimeStream(
     } catch (err: any) {
       if (err.name === 'AbortError' || isCancelled) return;
     } finally {
+      clearTimeout(connectionTimeout);
       if (!isCancelled) {
         onStatusChange?.('DISCONNECTED');
         retryTimeoutId = setTimeout(connect, 3000);

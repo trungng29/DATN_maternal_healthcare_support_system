@@ -16,38 +16,23 @@
   color: #0f172a;
 }
 
-/* ─── Nút Quay lại sắc nét, nổi bật ─── */
-.consultation-btn-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 700;
-  color: #0B5CAD;
-  border: 1.5px solid #0B5CAD;
-  background: #ffffff;
+.doctor-consultation-container > .consultation-btn-back {
+  align-self: flex-start;
+  height: 34px;
+  padding-inline: 12px;
+  border-color: #cbd9e8;
   border-radius: 8px;
-  height: 38px;
-  padding: 0 15px;
-  font-size: 13.5px;
-  box-shadow: 0 1px 4px rgba(11, 92, 173, 0.12);
-  transition: all 0.2s ease;
-  cursor: pointer;
-  flex-shrink: 0;
+  background: #fff;
+  color: #0b5cad;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: none;
 }
 
-.consultation-btn-back:hover {
-  background: #0B5CAD;
-  color: #ffffff;
-  border-color: #0B5CAD;
-  box-shadow: 0 2px 8px rgba(11, 92, 173, 0.25);
-}
-
-.back-btn-divider {
-  width: 1px;
-  height: 60px;
-  background: #cbd5e1;
-  margin: 0 4px;
-  flex-shrink: 0;
+.doctor-consultation-container > .consultation-btn-back:hover {
+  border-color: #8bb9e8;
+  background: #f0f7ff;
+  color: #0b4f9c;
 }
 
 /* ─── Single Unified Patient Master Card ─── */
@@ -73,19 +58,17 @@
 }
 
 .patient-primary-info {
+  --consultation-avatar-size: clamp(84px, 7vw, 94px);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: clamp(10px, 2vw, 16px);
   flex: 1;
-  min-width: 320px;
+  min-width: min(320px, 100%);
 }
 
-/* Ảnh cá nhân của bệnh nhân to bằng chiều dọc của 3 dòng bên cạnh */
 .patient-avatar-box {
-  width: 78px;
-  height: 78px;
-  min-width: 78px;
-  min-height: 78px;
+  width: var(--consultation-avatar-size);
+  height: var(--consultation-avatar-size);
   border-radius: 14px;
   background: linear-gradient(135deg, #0B5CAD 0%, #1d4ed8 100%);
   color: #ffffff;
@@ -98,7 +81,7 @@
 }
 
 .patient-avatar-icon {
-  font-size: 38px;
+  font-size: calc(var(--consultation-avatar-size) * .5);
   color: #ffffff;
 }
 
@@ -112,16 +95,16 @@
 .patient-title-block {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   gap: 4px;
-  min-height: 78px;
+  min-width: 0;
+  min-height: var(--consultation-avatar-size);
+  overflow-wrap: anywhere;
 }
 
-.patient-name-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.patient-title-block .patient-name-row {
+  display: grid;
+  gap: 4px;
 }
 
 .patient-fullname {
@@ -287,6 +270,12 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
+}
+
+.patient-admin-service-row {
+  grid-template-columns: 1fr;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
 }
 
 @media (max-width: 900px) {
@@ -1188,6 +1177,21 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.consultation-finalize-button,
+.consultation-finalize-button:hover,
+.consultation-finalize-button:focus {
+  color: #fff !important;
+  background: #059669 !important;
+  border-color: #059669 !important;
+  font-weight: 700;
+}
+
+.consultation-finalize-button:hover,
+.consultation-finalize-button:focus {
+  background: #047857 !important;
+  border-color: #047857 !important;
 }
 
 /* ─── Records List ─── */

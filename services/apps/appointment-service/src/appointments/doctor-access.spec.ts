@@ -2,12 +2,14 @@ import { AppointmentDomainService } from './appointment.service';
 
 describe('appointment doctor scope', () => {
   const findMany = jest.fn();
+  const findUnique = jest.fn();
   const doctorByAccount = jest.fn();
   const patientIdentity = jest.fn();
+  const readPatientAvatar = jest.fn();
   const findHolds = jest.fn();
   const service = new AppointmentDomainService(
-    { appointment: { findMany }, slotHold: { findMany: findHolds } } as any,
-    { doctorByAccount, patientIdentity } as any,
+    { appointment: { findMany, findUnique }, slotHold: { findMany: findHolds } } as any,
+    { doctorByAccount, patientIdentity, readPatientAvatar } as any,
     { publish: jest.fn() } as any,
   );
   const doctor = { role: 'DOCTOR', userId: 'account-id' } as any;
@@ -27,6 +29,32 @@ describe('appointment doctor scope', () => {
       service.list({ doctorId: 'other-doctor' }, doctor),
     ).rejects.toThrow();
     expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('reads the stored avatar for the assigned appointment patient', async () => {
+    findUnique.mockResolvedValue({ assignedDoctorId: 'doctor-id', patientId: 'patient-id' });
+    const content = Buffer.from('avatar');
+    readPatientAvatar.mockResolvedValue({ content });
+
+    await expect(service.getPatientAvatar('appointment-code', doctor)).resolves.toBe(content);
+    expect(readPatientAvatar).toHaveBeenCalledWith(
+      'patient-id',
+      expect.objectContaining({ actorAccountId: 'account-id' }),
+    );
+  });
+
+  it('does not read avatars for another doctor or a non-doctor', async () => {
+    findUnique.mockResolvedValue({ assignedDoctorId: 'other-doctor', patientId: 'patient-id' });
+
+    await expect(service.getPatientAvatar('appointment-code', doctor)).rejects.toThrow('Not found');
+    await expect(service.getPatientAvatar('appointment-code', { ...doctor, role: 'RECEPTIONIST' })).rejects.toThrow('Doctor only');
+    expect(readPatientAvatar).not.toHaveBeenCalled();
+  });
+
+  it('returns an avatar-not-found error when no image has been uploaded', async () => {
+    findUnique.mockResolvedValue({ assignedDoctorId: 'doctor-id', patientId: 'patient-id' });
+    readPatientAvatar.mockResolvedValue({ content: Buffer.alloc(0) });
+    await expect(service.getPatientAvatar('appointment-code', doctor)).rejects.toThrow('Patient avatar not found');
   });
 
   it('loads only the minimal patient name for rows already scoped to the doctor', async () => {

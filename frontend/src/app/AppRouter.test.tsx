@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AppRouter } from './AppRouter';
 import { navigate } from './navigation';
 
@@ -47,6 +47,23 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.history.replaceState({}, '', '/dang-nhap');
   vi.stubGlobal('scrollTo', vi.fn());
+});
+
+it('keeps a stored session and can retry after a temporary API failure', async () => {
+  window.localStorage.setItem('an-tam-auth-session', JSON.stringify(receptionistSession));
+  window.history.replaceState({}, '', '/workspace/receptionist/overview');
+  const fetch = vi.fn()
+    .mockRejectedValueOnce(new TypeError('Network unavailable'))
+    .mockResolvedValueOnce(Response.json({ user: receptionistSession.user }));
+  vi.stubGlobal('fetch', fetch);
+  render(<AppRouter />);
+
+  expect(await screen.findByRole('heading', { name: 'Chưa kết nối được với máy chủ' })).toBeInTheDocument();
+  expect(window.localStorage.getItem('an-tam-auth-session')).toBe(JSON.stringify(receptionistSession));
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+  expect(await screen.findByRole('heading', { name: 'Bàn tiếp đón lễ tân' })).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 describe('AppRouter patient flow', () => {

@@ -262,9 +262,6 @@ export function DoctorPretermPrediction({
     <section className="preterm-workspace" aria-label="Dự đoán sinh non">
       <header className="preterm-heading">
         <div>
-          <span className="preterm-eyebrow">
-            <ExperimentOutlined /> Hỗ trợ đánh giá chuyên môn
-          </span>
           <h1>Dự đoán sinh non</h1>
           <p>Nhập thông tin thai phụ để đánh giá bằng mô hình MAII-v1.</p>
         </div>
@@ -423,7 +420,7 @@ export function DoctorPretermPrediction({
                                   <Form.Item
                                     label={
                                       <label htmlFor={`preterm-${field.key}`}>
-                                        {field.label} <code>{field.key}</code>
+                                        {field.label}
                                       </label>
                                     }
                                     validateStatus={

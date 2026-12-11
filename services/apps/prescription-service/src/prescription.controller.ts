@@ -143,7 +143,6 @@ export class PrescriptionController {
     if (
       b.items !== undefined &&
       (!Array.isArray(b.items) ||
-        !b.items.length ||
         b.items.some(
           (x: any) =>
             !String(x.medicationName ?? '').trim() ||

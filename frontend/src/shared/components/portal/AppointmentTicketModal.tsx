@@ -148,7 +148,7 @@ export function AppointmentTicketModal({
         {/* Header Modal */}
         <div className="pap-modal-header">
           <div className="pap-modal-header-left">
-            <img src="/brand/logo-symbol-cropped.png" alt="Tâm An" className="pap-modal-logo" />
+            <img src="/brand/logo-symbol-ui.png" width={185} height={192} alt="Tâm An" className="pap-modal-logo" />
             <div>
               <h4 className="pap-modal-header-title">BỆNH VIỆN PHỤ SẢN TÂM AN</h4>
               <p className="pap-modal-header-sub">Phiếu hẹn khám bệnh trực tuyến điện tử</p>
@@ -218,31 +218,31 @@ export function AppointmentTicketModal({
                 <div className="pap-ticket-grid">
                   <div className="pap-ticket-field" style={{ gridColumn: '1 / -1' }}>
                     <span className="pap-ticket-field-label">Dịch vụ đăng ký:</span>
-                    <strong className="pap-ticket-field-val is-service">
+                    <span className="pap-ticket-field-val">
                       {serviceName}
-                    </strong>
+                    </span>
                   </div>
 
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Bác sĩ phụ trách:</span>
-                    <strong className="pap-ticket-field-val">{doctorName}</strong>
+                    <span className="pap-ticket-field-val">{doctorName}</span>
                   </div>
 
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Chuyên khoa:</span>
-                    <strong className="pap-ticket-field-val">{specialtyName}</strong>
+                    <span className="pap-ticket-field-val">{specialtyName}</span>
                   </div>
 
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Khung giờ hẹn:</span>
-                    <strong className="pap-ticket-field-val">
+                    <span className="pap-ticket-field-val">
                       {timeRange}
-                    </strong>
+                    </span>
                   </div>
 
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Ngày hẹn khám:</span>
-                    <strong className="pap-ticket-field-val">{dateStr}</strong>
+                    <span className="pap-ticket-field-val">{dateStr}</span>
                   </div>
                 </div>
               </div>
@@ -274,19 +274,19 @@ export function AppointmentTicketModal({
                 <div className="pap-ticket-grid">
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Họ và tên bệnh nhân:</span>
-                    <strong className="pap-ticket-field-val">{patientName}</strong>
+                    <span className="pap-ticket-field-val">{patientName}</span>
                   </div>
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Ngày sinh:</span>
-                    <strong className="pap-ticket-field-val">{patientDob}</strong>
+                    <span className="pap-ticket-field-val">{patientDob}</span>
                   </div>
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Số điện thoại:</span>
-                    <strong className="pap-ticket-field-val">{patientPhone}</strong>
+                    <span className="pap-ticket-field-val">{patientPhone}</span>
                   </div>
                   <div className="pap-ticket-field">
                     <span className="pap-ticket-field-label">Số CCCD / Định danh:</span>
-                    <strong className="pap-ticket-field-val">{patientNationalId}</strong>
+                    <span className="pap-ticket-field-val">{patientNationalId}</span>
                   </div>
                 </div>
               </div>

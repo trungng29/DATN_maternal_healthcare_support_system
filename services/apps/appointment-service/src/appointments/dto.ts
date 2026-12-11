@@ -65,6 +65,12 @@ export class AppointmentListDto {
   @IsOptional() @IsString() appointmentCode?: string;
   @IsOptional() @IsString() code?: string;
 }
+export class PatientHistoryDto {
+  @IsUUID() patientId!: string;
+  @IsUUID() contextAppointmentId!: string;
+  @IsOptional() @IsUUID() cursor?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(100) @Type(() => Number) limit?: number;
+}
 export class DoctorOccupancyDto {
   @IsDateString() from!: string;
   @IsDateString() to!: string;

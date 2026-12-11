@@ -31,6 +31,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import type { Requester, CatalogService } from '../../../services/catalog';
 import { listCatalogServices } from '../../../services/catalog';
+import { clinicalOrderCategory, clinicalOrderName } from '../../../services/clinicalReport';
 import {
   getEncounter,
   createServiceOrder,
@@ -644,7 +645,6 @@ export function DoctorClinicalServiceOrders({
             amountMinor: currentSupp.balance,
             expectedInvoiceVersion: currentSupp.version,
             receivedAt: new Date().toISOString(),
-            reference: doctorPayMethod === 'CASH' ? 'BS_CASH' : 'BS_VIETQR',
           }),
         },
       );
@@ -709,39 +709,22 @@ export function DoctorClinicalServiceOrders({
       key: 'serviceName',
       render: (_: any, record: any) => {
         const svc = serviceMap.get(record.catalogServiceId);
-        const name =
-          svc?.name ||
-          record.catalogServiceName ||
-          record.serviceName ||
-          'Dịch vụ cận lâm sàng';
+        const name = clinicalOrderName(record, svc?.name || svc?.displayName);
         return (
           <strong style={{ fontSize: 14, color: '#0f172a' }}>{name}</strong>
         );
       },
     },
     {
-      title: 'Chuyên khoa / Phân loại',
+      title: 'Phân loại',
       key: 'category',
       width: 155,
       render: (_: any, record: any) => {
-        const stage = record.stageCode || 'DIAGNOSTIC';
-        if (stage === 'ULTRASOUND') {
-          return (
-            <Tag color="blue" style={{ fontWeight: 600 }}>
-              Siêu âm thai
-            </Tag>
-          );
-        }
-        if (stage === 'LAB_TEST') {
-          return (
-            <Tag color="cyan" style={{ fontWeight: 600 }}>
-              Xét nghiệm / Sàng lọc
-            </Tag>
-          );
-        }
+        const color = record.stageCode === 'ULTRASOUND' ? 'blue'
+          : record.stageCode === 'LAB_TEST' ? 'cyan' : 'purple';
         return (
-          <Tag color="purple" style={{ fontWeight: 600 }}>
-            Cận lâm sàng
+          <Tag color={color} style={{ fontWeight: 600 }}>
+            {clinicalOrderCategory(record)}
           </Tag>
         );
       },
@@ -1066,12 +1049,6 @@ export function DoctorClinicalServiceOrders({
               <strong style={{ fontSize: 14.5, color: '#0c4a6e' }}>
                 Chỉ định Cận lâm sàng (Siêu âm, Xét nghiệm, Tầm soát thai kỳ)
               </strong>
-              <Tag
-                color="blue"
-                style={{ borderRadius: 12, fontWeight: 700, margin: 0 }}
-              >
-                {orders.length} chỉ định
-              </Tag>
             </div>
             <div style={{ fontSize: 12, color: '#0369a1', marginTop: 1 }}>
               Bác sĩ chọn dịch vụ thêm nhanh bên dưới. Sau khi thanh toán, có
@@ -1164,47 +1141,16 @@ export function DoctorClinicalServiceOrders({
           </div>
 
           <Button
+            className="clinical-add-action-button"
             type="primary"
             icon={<PlusOutlined />}
             disabled={!selectedServiceId}
             loading={savingOrder}
             onClick={handleInlineCreateOrder}
-            style={{
-              background: selectedServiceId ? '#0284c7' : undefined,
-              borderColor: selectedServiceId ? '#0284c7' : undefined,
-              fontWeight: 700,
-              borderRadius: 6,
-              height: 36,
-              whiteSpace: 'nowrap',
-            }}
           >
-            Thêm chỉ định{' '}
-            {selectedServicePrice !== null
-              ? `(${selectedServicePrice.toLocaleString('vi-VN')} đ)`
-              : ''}
+            Thêm chỉ định
           </Button>
 
-          {canEdit && orders.length > 0 && !isSuppPaid && (
-            <Button
-              type="primary"
-              icon={<DollarOutlined />}
-              onClick={handleOpenDoctorPayModal}
-              style={{
-                background: '#16a34a',
-                borderColor: '#16a34a',
-                fontWeight: 700,
-                borderRadius: 6,
-                height: 36,
-                whiteSpace: 'nowrap',
-                boxShadow: '0 2px 6px rgba(22, 163, 74, 0.25)',
-              }}
-            >
-              💳 Thanh toán ngay{' '}
-              {unpaidTotal > 0
-                ? `(${unpaidTotal.toLocaleString('vi-VN')} đ)`
-                : ''}
-            </Button>
-          )}
         </div>
       )}
 

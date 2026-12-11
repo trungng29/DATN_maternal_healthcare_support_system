@@ -17,6 +17,7 @@ import {
   FilePdfOutlined,
 } from '@ant-design/icons';
 import {
+  buildReportClinicalOrders,
   getEncounterReport,
   generateEncounterReport,
 } from '../../../services/clinicalReport';
@@ -71,6 +72,8 @@ import {
 import {
   age,
   channelText,
+  clinicDate,
+  clinicTime,
   money,
   payMeta,
   sourceMeta,
@@ -90,6 +93,7 @@ interface Props {
   request?: Requester;
   busy?: boolean;
   targetAppointmentId?: string | null;
+  singleAppointment?: boolean;
   workCase?: ReceptionWorkItem | null;
   onWorkUpdated?: (appointment: DeskAppointment) => void;
   autoPrintAppointment?: DeskAppointment | null;
@@ -109,6 +113,7 @@ export function PatientCard({
   request: propRequest,
   busy,
   targetAppointmentId,
+  singleAppointment = false,
   workCase,
   onWorkUpdated,
   autoPrintAppointment,
@@ -186,22 +191,7 @@ export function PatientCard({
               Array.isArray(encData.diagnoses) && encData.diagnoses.length > 0
                 ? encData.diagnoses[encData.diagnoses.length - 1]
                 : null;
-            const orders = Array.isArray(encData.orders)
-              ? encData.orders.map((o: any) => ({
-                  name:
-                    o.catalogServiceName ||
-                    o.serviceName ||
-                    'Dịch vụ cận lâm sàng',
-                  category: o.category || 'Cận lâm sàng',
-                  result:
-                    o.resultNotes ||
-                    (o.status === 'VERIFIED'
-                      ? 'Đã có kết quả (Bình thường)'
-                      : 'Đã thực hiện / Chờ kết quả'),
-                  status:
-                    o.status === 'VERIFIED' ? 'Đã thực hiện' : 'Đã chỉ định',
-                }))
-              : [];
+            const orders = await buildReportClinicalOrders(request, encData.orders);
 
             const payload = {
               appointmentCode: a.code || '',
@@ -216,8 +206,8 @@ export function PatientCard({
                 a.checkedInAt || a.date || new Date(),
               ).format('HH:mm'),
               patientName: String(currentPatient?.fullName || 'Bệnh nhân'),
+              patientDob: currentPatient?.dateOfBirth,
               patientPhone: String(currentPatient?.phone || ''),
-              patientGender: 'Nữ',
               vitals: vitals
                 ? {
                     bloodPressure:
@@ -311,7 +301,8 @@ export function PatientCard({
           page: {
             room: paymentModalApp.roomCode,
             date: paymentModalApp.date,
-            query: currentPatient.phone ?? currentPatient.fullName,
+            query: singleAppointment ? '' : currentPatient.phone ?? currentPatient.fullName,
+            appointmentDetail: singleAppointment,
           },
           completeCheckInAfterPayment: true,
         };
@@ -427,7 +418,7 @@ export function PatientCard({
     setCurrentPatient(p);
   }, [p]);
 
-  const todayStr = dayjs().format('YYYY-MM-DD');
+  const todayStr = clinicDate.format(Date.now());
 
   // Bộ lọc thời gian: 'TODAY' | 'ALL' | 'CUSTOM'
   // Nếu có targetAppointmentId mà ngày khám khác hôm nay -> tự động chọn 'ALL' để chắc chắn hiển thị lịch được chọn
@@ -469,6 +460,7 @@ export function PatientCard({
   );
 
   const filteredAppointments = useMemo(() => {
+    if (singleAppointment) return appointments;
     if (timeFilter === 'TODAY') {
       return appointments.filter((a) => a.date === todayStr);
     }
@@ -477,7 +469,7 @@ export function PatientCard({
       return appointments.filter((a) => a.date === selected);
     }
     return appointments;
-  }, [appointments, timeFilter, todayStr, customDate]);
+  }, [appointments, timeFilter, todayStr, customDate, singleAppointment]);
 
   // Sắp xếp: Nếu có targetAppointmentId thì đưa lên đầu tiên;
   // tiếp theo lịch hôm nay ở trên đầu, sau đó sắp xếp theo thời gian mới nhất
@@ -510,10 +502,45 @@ export function PatientCard({
 
   const nationalIdDisplay =
     currentPatient.nationalId || currentPatient.nationalIdMasked || '—';
+  const patientFields = [
+    {
+      key: 'birth-date',
+      label: 'Ngày sinh',
+      icon: CalendarOutlined,
+      value: currentPatient.dateOfBirth
+        ? `${dayjs(currentPatient.dateOfBirth).format('DD/MM/YYYY')} (${age(currentPatient.dateOfBirth)} tuổi)`
+        : '—',
+    },
+    {
+      key: 'phone',
+      label: 'Số điện thoại',
+      icon: PhoneOutlined,
+      value: currentPatient.phone || '—',
+    },
+    {
+      key: 'identity',
+      label: 'CCCD / Định danh',
+      icon: IdcardOutlined,
+      value: nationalIdDisplay,
+    },
+    {
+      key: 'address',
+      label: 'Địa chỉ',
+      icon: EnvironmentOutlined,
+      value: currentPatient.address || '—',
+    },
+    {
+      key: 'emergency',
+      label: 'Liên hệ khẩn cấp',
+      icon: UserOutlined,
+      value: emergencyDisplay,
+    },
+  ];
 
   return (
     <Card
-      style={{
+      className={singleAppointment ? 'reception-visit' : undefined}
+      style={singleAppointment ? undefined : {
         borderRadius: 12,
         boxShadow: '0 2px 10px rgba(0, 0, 0, 0.04)',
         border: '1px solid #e5e7eb',
@@ -528,10 +555,14 @@ export function PatientCard({
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ fontSize: 18, fontWeight: 700, color: '#111827' }}>
-            {currentPatient.fullName}
-          </span>
-          {todayApps.length > 0 ? (
+          {singleAppointment ? (
+            <h1 className="reception-visit-name">{currentPatient.fullName}</h1>
+          ) : (
+            <span style={{ fontSize: 18, fontWeight: 700, color: '#111827' }}>
+              {currentPatient.fullName}
+            </span>
+          )}
+          {!singleAppointment && (todayApps.length > 0 ? (
             <Tag
               color="processing"
               style={{ fontWeight: 600, fontSize: 12, padding: '2px 8px' }}
@@ -540,10 +571,10 @@ export function PatientCard({
             </Tag>
           ) : (
             <Tag color="default">0 lịch hôm nay</Tag>
-          )}
+          ))}
         </div>
       }
-      extra={
+      extra={!singleAppointment && (
         <Space size={8} wrap>
           <Segmented
             value={timeFilter}
@@ -564,11 +595,12 @@ export function PatientCard({
             />
           )}
         </Space>
-      }
+      )}
     >
       {/* KHỐI 1: HỒ SƠ HÀNH CHÍNH BỆNH NHÂN */}
       <div
-        style={{
+        className="reception-visit-profile-heading"
+        style={singleAppointment ? undefined : {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -576,7 +608,8 @@ export function PatientCard({
         }}
       >
         <span
-          style={{
+          className="reception-visit-section-title"
+          style={singleAppointment ? undefined : {
             fontSize: 13,
             fontWeight: 700,
             color: '#475569',
@@ -602,74 +635,36 @@ export function PatientCard({
         </Button>
       </div>
 
-      <Descriptions
-        size="small"
-        column={{ xs: 1, sm: 2, md: 3, xl: 3 }}
-        bordered
-        style={{ marginBottom: 20, borderRadius: 8, overflow: 'hidden' }}
-        items={[
-          {
+      {singleAppointment ? (
+        <dl className="reception-visit-profile">
+          {patientFields.map(({ key, label, icon: Icon, value }) => (
+            <div key={key} className={`reception-visit-profile-${key}`}>
+              <dt><Icon aria-hidden="true" />{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <Descriptions
+          size="small"
+          column={{ xs: 1, sm: 2, md: 3, xl: 3 }}
+          bordered
+          style={{ marginBottom: 20, borderRadius: 8, overflow: 'hidden' }}
+          items={patientFields.map(({ key, label, icon: Icon, value }) => ({
+            key,
             label: (
               <span>
-                <CalendarOutlined
-                  style={{ marginRight: 6, color: '#0B5CAD' }}
-                />
-                Ngày sinh
+                <Icon style={{ marginRight: 6, color: '#0B5CAD' }} />
+                {label}
               </span>
             ),
-            children: currentPatient.dateOfBirth
-              ? `${dayjs(currentPatient.dateOfBirth).format('DD/MM/YYYY')} (${age(currentPatient.dateOfBirth)} tuổi)`
-              : '—',
-          },
-          {
-            label: (
-              <span>
-                <PhoneOutlined style={{ marginRight: 6, color: '#0B5CAD' }} />
-                Số điện thoại
-              </span>
-            ),
-            children: (
-              <span style={{ color: '#0F172A', fontWeight: 400 }}>
-                {currentPatient.phone || '—'}
-              </span>
-            ),
-          },
-          {
-            label: (
-              <span>
-                <IdcardOutlined style={{ marginRight: 6, color: '#0B5CAD' }} />
-                CCCD / Định danh
-              </span>
-            ),
-            children: (
-              <span style={{ color: '#0F172A', fontWeight: 400 }}>
-                {nationalIdDisplay}
-              </span>
-            ),
-          },
-          {
-            label: (
-              <span>
-                <EnvironmentOutlined
-                  style={{ marginRight: 6, color: '#0B5CAD' }}
-                />
-                Địa chỉ
-              </span>
-            ),
-            children: currentPatient.address || '—',
-          },
-          {
-            label: (
-              <span>
-                <UserOutlined style={{ marginRight: 6, color: '#0B5CAD' }} />
-                Liên hệ khẩn cấp
-              </span>
-            ),
-            children: emergencyDisplay,
-            span: 2,
-          },
-        ]}
-      />
+            children: key === 'phone' || key === 'identity'
+              ? <span style={{ color: '#0F172A', fontWeight: 400 }}>{value}</span>
+              : value,
+            span: key === 'emergency' ? 2 : undefined,
+          }))}
+        />
+      )}
 
       {/* KHỐI 2: DANH SÁCH LỊCH HẸN VÀ VIỆN PHÍ */}
       {sortedAppointments.length === 0 ? (
@@ -692,7 +687,7 @@ export function PatientCard({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {sortedAppointments.map((a, index) => {
             const isToday = a.date === todayStr;
-            const isUpcoming = dayjs(a.date).isAfter(dayjs());
+            const isUpcoming = a.date > todayStr;
             const admissionWarning = appointmentAdmissionWarning(a);
             const appStep =
               a.completedAt || a.status === 'COMPLETED'
@@ -712,7 +707,8 @@ export function PatientCard({
             return (
               <div
                 key={a.id}
-                style={{
+                className="reception-visit-record"
+                style={singleAppointment ? undefined : {
                   background: '#ffffff',
                   border: isSelected
                     ? '2px solid #0B5CAD'
@@ -858,11 +854,12 @@ export function PatientCard({
                 </div>
 
                 {/* Bố cục 2 cột: Cột trái (Thông tin khám) & Cột phải (Hóa đơn) */}
-                <Row gutter={[16, 16]}>
+                <Row gutter={singleAppointment ? [32, 24] : [16, 16]}>
                   {/* CỘT TRÁI: CHI TIẾT LỊCH HẸN & TIẾN TRÌNH */}
                   <Col xs={24} lg={13}>
                     <div
-                      style={{
+                      className="reception-visit-clinical"
+                      style={singleAppointment ? undefined : {
                         height: '100%',
                         background: '#ffffff',
                         border: '1px solid #f1f5f9',
@@ -876,7 +873,8 @@ export function PatientCard({
                       <div>
                         {/* Tiến trình khám */}
                         <div
-                          style={{
+                          className="reception-visit-steps"
+                          style={singleAppointment ? undefined : {
                             background: '#f8fafc',
                             padding: '10px 14px',
                             borderRadius: 6,
@@ -924,7 +922,8 @@ export function PatientCard({
 
                         {/* Chi tiết nội dung khám */}
                         <div
-                          style={{
+                          className="reception-visit-facts"
+                          style={singleAppointment ? undefined : {
                             display: 'grid',
                             gridTemplateColumns:
                               'repeat(auto-fit, minmax(200px, 1fr))',
@@ -933,7 +932,8 @@ export function PatientCard({
                           }}
                         >
                           <div
-                            style={{
+                            className="reception-visit-service"
+                            style={singleAppointment ? undefined : {
                               gridColumn: '1 / -1',
                               background: '#f0f7ff',
                               padding: '10px 12px',
@@ -948,7 +948,7 @@ export function PatientCard({
                                 fontWeight: 600,
                               }}
                             >
-                              DỊCH VỤ ĐĂNG KÝ KHÁM
+                              {singleAppointment ? 'Dịch vụ đăng ký khám' : 'DỊCH VỤ ĐĂNG KÝ KHÁM'}
                             </div>
                             <div
                               style={{
@@ -976,7 +976,7 @@ export function PatientCard({
                               <CalendarOutlined
                                 style={{ color: '#0B5CAD', marginRight: 4 }}
                               />
-                              {time(a.startAt)} – {time(a.endAt)} (
+                              {clinicTime(a.startAt)} – {clinicTime(a.endAt)} (
                               {a.date
                                 ? dayjs(a.date).format('DD/MM/YYYY')
                                 : '—'}
@@ -1062,7 +1062,7 @@ export function PatientCard({
                               Chi tiết lịch hẹn
                             </Button>
                           )}
-                          {a.status === 'BOOKED' && (
+                          {!singleAppointment && a.status === 'BOOKED' && (
                             <Button
                               type="primary"
                               size="middle"
@@ -1173,7 +1173,8 @@ export function PatientCard({
                   {/* CỘT PHẢI: HÓA ĐƠN & VIỆN PHÍ */}
                   <Col xs={24} lg={11}>
                     <div
-                      style={{
+                      className="reception-visit-billing"
+                      style={singleAppointment ? undefined : {
                         height: '100%',
                         background: '#fcfdfd',
                         border: '1px solid #f1f5f9',
@@ -1338,7 +1339,8 @@ export function PatientCard({
 
                               {/* ─── KHỐI 1: PHÍ KHÁM BAN ĐẦU ─── */}
                               <div
-                                style={{
+                                className="reception-visit-fee"
+                                style={singleAppointment ? undefined : {
                                   background: '#f6fef9',
                                   border: '1px solid #bbf7d0',
                                   borderLeft: '4px solid #16a34a',
@@ -1357,7 +1359,7 @@ export function PatientCard({
                                     gap: 6,
                                     marginBottom: 6,
                                     paddingBottom: 6,
-                                    borderBottom: '1px solid #dcfce7',
+                                    borderBottom: singleAppointment ? '1px solid var(--visit-divider)' : '1px solid #dcfce7',
                                   }}
                                 >
                                   <div
@@ -1439,6 +1441,7 @@ export function PatientCard({
                                         }}
                                       >
                                         <span
+                                          className="reception-visit-line-name"
                                           style={{
                                             fontSize: 12.5,
                                             color: '#0f172a',
@@ -1446,7 +1449,7 @@ export function PatientCard({
                                             flex: 1,
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
+                                            whiteSpace: singleAppointment ? 'normal' : 'nowrap',
                                           }}
                                           title={cleanName}
                                         >
@@ -1489,7 +1492,7 @@ export function PatientCard({
                                     alignItems: 'center',
                                     marginTop: 4,
                                     paddingTop: 4,
-                                    borderTop: '1px dashed #bbf7d0',
+                                    borderTop: singleAppointment ? '1px dashed var(--visit-divider)' : '1px dashed #bbf7d0',
                                     fontSize: 12,
                                   }}
                                 >
@@ -1517,7 +1520,8 @@ export function PatientCard({
                               {/* ─── KHỐI 2: CHỈ ĐỊNH PHÁT SINH CỦA BÁC SĨ (CẬN LÂM SÀNG) ─── */}
                               {suppInvoice && suppLines.length > 0 && (
                                 <div
-                                  style={{
+                                  className="reception-visit-fee"
+                                  style={singleAppointment ? undefined : {
                                     background:
                                       suppInvoice.balance > 0
                                         ? '#fffbeb'
@@ -1539,7 +1543,9 @@ export function PatientCard({
                                       gap: 6,
                                       marginBottom: 6,
                                       paddingBottom: 6,
-                                      borderBottom: `1px solid ${suppInvoice.balance > 0 ? '#fed7aa' : '#ccfbf1'}`,
+                                      borderBottom: singleAppointment
+                                        ? '1px solid var(--visit-divider)'
+                                        : `1px solid ${suppInvoice.balance > 0 ? '#fed7aa' : '#ccfbf1'}`,
                                     }}
                                   >
                                     <div>
@@ -1551,6 +1557,7 @@ export function PatientCard({
                                         }}
                                       >
                                         <span
+                                          className="reception-visit-line-name"
                                           style={{
                                             fontWeight: 700,
                                             fontSize: 13,
@@ -1631,6 +1638,7 @@ export function PatientCard({
                                         }}
                                       >
                                         <span
+                                          className="reception-visit-line-name"
                                           style={{
                                             fontSize: 12.5,
                                             color: '#0f172a',
@@ -1638,7 +1646,7 @@ export function PatientCard({
                                             flex: 1,
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
+                                            whiteSpace: singleAppointment ? 'normal' : 'nowrap',
                                           }}
                                           title={l.name}
                                         >
@@ -1689,7 +1697,9 @@ export function PatientCard({
                                       alignItems: 'center',
                                       marginTop: 4,
                                       paddingTop: 4,
-                                      borderTop: `1px dashed ${suppInvoice.balance > 0 ? '#fed7aa' : '#ccfbf1'}`,
+                                      borderTop: singleAppointment
+                                        ? '1px dashed var(--visit-divider)'
+                                        : `1px dashed ${suppInvoice.balance > 0 ? '#fed7aa' : '#ccfbf1'}`,
                                       fontSize: 12,
                                     }}
                                   >
@@ -1723,7 +1733,8 @@ export function PatientCard({
 
                               {/* ─── TỔNG KẾT VIỆN PHÍ: NỀN XÁM NHẠT TRUNG TÍNH (#f8fafc) ─── */}
                               <div
-                                style={{
+                                className="reception-visit-totals"
+                                style={singleAppointment ? undefined : {
                                   background: '#f8fafc',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: 8,
@@ -1917,7 +1928,19 @@ export function PatientCard({
                                     {money(baseBalance)})
                                   </Button>
                                 )}
-                                {a.status === 'BOOKED' && baseBalance > 0 && admissionWarning && <div role="note" style={{ color: '#925400', background: '#fffbe6', border: '1px solid #ffe58f', padding: '10px 12px', borderRadius: 8, maxWidth: 560 }}>{admissionWarning}</div>}
+                                {singleAppointment && a.status === 'BOOKED' && baseBalance <= 0 && (
+                                  <Button
+                                    type="primary"
+                                    icon={<CheckCircleOutlined />}
+                                    loading={busy || payingAndCheckingIn}
+                                    disabled={Boolean(admissionWarning)}
+                                    title={admissionWarning ?? undefined}
+                                    onClick={() => onCheckIn(a)}
+                                  >
+                                    Mở hồ sơ tiếp nhận
+                                  </Button>
+                                )}
+                                {a.status === 'BOOKED' && (singleAppointment || baseBalance > 0) && admissionWarning && <div role="note" style={{ color: '#925400', background: '#fffbe6', border: '1px solid #ffe58f', padding: '10px 12px', borderRadius: 8, maxWidth: 560 }}>{admissionWarning}</div>}
 
                                 {/* Nút 2: Thu tiền chỉ định phát sinh (Cận lâm sàng) - không cần check-in và cấp số */}
                                 {suppInvoice && suppInvoice.balance > 0 && (
@@ -2034,6 +2057,7 @@ export function PatientCard({
           })}
         </div>
       )}
+
 
       {editPatientOpen && request && (
         <EditPatientModal
@@ -2653,8 +2677,8 @@ export function PatientCard({
                 <strong>Dịch vụ y tế:</strong> {printTicketApp.service}
               </div>
               <div>
-                <strong>Thời gian khám:</strong> {time(printTicketApp.startAt)}{' '}
-                – {time(printTicketApp.endAt)} (
+                <strong>Thời gian khám:</strong> {clinicTime(printTicketApp.startAt)}{' '}
+                – {clinicTime(printTicketApp.endAt)} (
                 {printTicketApp.date
                   ? dayjs(printTicketApp.date).format('DD/MM/YYYY')
                   : 'Hôm nay'}

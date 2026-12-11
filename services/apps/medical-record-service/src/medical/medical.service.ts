@@ -41,7 +41,16 @@ export class MedicalDomainService {
   }
 
   async assertReadAccess(id: string, auth: PublicAuthContext) {
-    if (auth.role === 'DOCTOR') return this.assertDoctorAssigned(id, auth.userId);
+    if (auth.role === 'DOCTOR') {
+      const doctorId = await this.doctorIdentity.resolve(auth.userId);
+      const access = await this.validate({
+        encounterId: id,
+        doctorId,
+        requestedAction: 'READ',
+      });
+      if (!access.allowed) throw new ForbiddenException('NOT_ASSIGNED');
+      return;
+    }
     if (auth.role === 'PATIENT') {
       const patientId = await this.doctorIdentity.patientForAccount(auth.userId);
       const encounter = await this.get(id);
@@ -153,11 +162,23 @@ export class MedicalDomainService {
         )
       : false;
     const patient = Boolean(patId && x.patientId === patId);
+    const assignedForActivePatientVisit = input?.requestedAction === 'READ' && docId
+      ? Boolean(await this.db.clinicalEncounter.findFirst({
+          where: {
+            patientId: x.patientId,
+            id: { not: x.id },
+            state: { in: [EncounterState.IN_PROGRESS, EncounterState.AWAITING_RESULTS, EncounterState.READY_FOR_REVIEW] },
+            assignments: { some: { staffId: docId, status: AssignmentStatus.ACTIVE } },
+          },
+          select: { id: true },
+        }))
+      : false;
+    const readAllowed = assigned || (input?.requestedAction === 'READ' && assignedForActivePatientVisit);
     return {
-      allowed: assigned || patient,
-      denialCode: assigned || patient ? '' : 'RELATIONSHIP_NOT_FOUND',
+      allowed: readAllowed || patient,
+      denialCode: readAllowed || patient ? '' : 'RELATIONSHIP_NOT_FOUND',
       encounter: this.summary(x),
-      assignmentRole: assigned ? 'CLINICAL' : '',
+      assignmentRole: assigned ? 'CLINICAL' : assignedForActivePatientVisit ? 'PATIENT_HISTORY_READ' : '',
     };
   }
 

@@ -14,6 +14,7 @@ import {
   ClockCircleOutlined,
 } from '@ant-design/icons';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
+import { API_BASE_URL } from '../../../services/apiUrls';
 import { getEncounter } from '../../../services/clinical';
 
 type PreviewFile = {
@@ -78,7 +79,6 @@ export const PatientAppointmentResultsModal: React.FC<PatientAppointmentResultsM
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 
   useEffect(() => {
     if (!open || !encounterId) {
@@ -142,7 +142,7 @@ export const PatientAppointmentResultsModal: React.FC<PatientAppointmentResultsM
     setPreviewFile(null);
   };
 
-  const pdfUrl = reportDocumentId ? `${apiBaseUrl}/api/documents/${reportDocumentId}/content?format=pdf` : '';
+  const pdfUrl = reportDocumentId ? `${API_BASE_URL}/api/documents/${reportDocumentId}/content?format=pdf` : '';
   const appointmentDate = formatDate(appointment?.completedAt || appointment?.startAt);
   const doctorName = appointment?.assignedDoctorName || 'Bác sĩ phụ trách';
   const serviceName = appointment?.pricing?.serviceName || 'Lịch khám sản phụ khoa';

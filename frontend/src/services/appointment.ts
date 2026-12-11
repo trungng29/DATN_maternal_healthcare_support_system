@@ -78,6 +78,27 @@ export async function listAllAppointments(request: Requester, filters: Appointme
   return rows;
 }
 export { listAllAppointments as listAllDoctorAppointments };
+export async function listCompletedPatientHistory(
+  request: Requester,
+  patientId: string,
+  contextAppointmentId: string,
+): Promise<Appointment[]> {
+  const rows: Appointment[] = [];
+  let cursor: string | undefined;
+  const seen = new Set<string>();
+  do {
+    const query = new URLSearchParams({ patientId, contextAppointmentId, limit: '100' });
+    if (cursor) query.set('cursor', cursor);
+    const raw = await request<{ items?: Appointment[]; nextPageToken?: string | null }>(
+      `/api/appointment/appointments/patient-history?${query}`,
+    );
+    rows.push(...(raw.items || []));
+    cursor = raw.nextPageToken || undefined;
+    if (cursor && seen.has(cursor)) throw new Error('Không thể tải đầy đủ lịch sử khám.');
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return rows;
+}
 export async function getDoctorOccupancy(request: Requester, from: string, to: string) {
   const query = new URLSearchParams({ from, to });
   return (await request<{ data: { startAt: string; endAt: string }[] }>('/api/appointment/doctor-occupancy?' + query)).data;

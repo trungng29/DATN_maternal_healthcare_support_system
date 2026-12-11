@@ -2097,13 +2097,13 @@ export function PatientBookingPage() {
                             <div className="pb-verified-header-right">
                               <span className="pb-verified-id-badge">
                                 Mã bệnh nhân:{' '}
-                                <strong>
+                                <span className="pb-verified-id">
                                   {patientProfile?.id
                                     ? patientProfile.id
                                         .slice(0, 8)
                                         .toUpperCase()
                                     : '98942BA2'}
-                                </strong>
+                                </span>
                               </span>
                               <button
                                 type="button"
@@ -2178,11 +2178,11 @@ export function PatientBookingPage() {
                             </div>
                             <span className="pb-verified-id-badge">
                               Mã bệnh nhân:{' '}
-                              <strong>
+                              <span className="pb-verified-id">
                                 {patientProfile?.id
                                   ? patientProfile.id.slice(0, 8).toUpperCase()
                                   : '98942BA2'}
-                              </strong>
+                              </span>
                             </span>
                           </div>
 
@@ -2522,7 +2522,7 @@ export function PatientBookingPage() {
 
                   <div className="pb-review-row">
                     <span className="pb-review-label">Dịch vụ đăng ký</span>
-                    <span className="pb-review-val is-black-bold">
+                    <span className="pb-review-val">
                       {selectedService?.name}
                     </span>
                   </div>
@@ -2540,7 +2540,7 @@ export function PatientBookingPage() {
 
                   <div className="pb-review-row">
                     <span className="pb-review-label">Thời gian khám</span>
-                    <span className="pb-review-val is-black-bold">
+                    <span className="pb-review-val">
                       {formatDateDisplay(selectedDate)} lúc{' '}
                       {selectedSlot
                         ? formatTimeRange(
@@ -2607,17 +2607,12 @@ export function PatientBookingPage() {
                     <Clock size={16} className="pb-hold-icon" />
                     <div className="pb-hold-text">
                       Khung giờ{' '}
-                      <strong>
-                        {formatTimeRange(
-                          selectedSlot.startAt,
-                          selectedSlot.endAt,
-                        )}
-                      </strong>{' '}
-                      ngày <strong>{formatDateDisplay(selectedDate)}</strong> đã
+                      {formatTimeRange(selectedSlot.startAt, selectedSlot.endAt)}{' '}
+                      ngày {formatDateDisplay(selectedDate)} đã
                       được chọn. Vui lòng xác nhận trong{' '}
-                      <strong className="pb-hold-countdown">
+                      <span className="pb-hold-countdown">
                         {formattedHoldTimer}
-                      </strong>
+                      </span>
                       .
                     </div>
                   </div>

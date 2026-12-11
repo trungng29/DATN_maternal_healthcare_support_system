@@ -42,6 +42,11 @@ describe('AppointmentTicketModal', () => {
       />,
     );
 
+    expect(screen.getByRole('img', { name: 'Tâm An' })).toHaveAttribute(
+      'src',
+      '/brand/logo-symbol-ui.png',
+    );
+
     // Banner mã tiếp đón
     expect(screen.getByText('MÃ PHIẾU HẸN TIẾP ĐÓN')).toBeDefined();
     expect(screen.getByText('APTMVYV20U72B0C81')).toBeDefined();

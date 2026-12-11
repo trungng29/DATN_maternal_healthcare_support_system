@@ -210,18 +210,104 @@
 }
 
 .reception-schedule-table .ant-table-thead > tr > th {
-  padding: 12px 14px;
+  padding: 11px 12px;
   border-radius: 0;
-  background: #fff;
+  border-bottom-color: #e1e9f3;
+  background: #f7faff;
   color: #263951;
   white-space: nowrap;
 }
 
-.reception-schedule-table .ant-table-tbody > tr > td { padding: 12px 14px; }
+.reception-schedule-table .ant-table-tbody > tr > td {
+  padding: 10px 12px;
+  border-bottom-color: #edf1f6;
+  vertical-align: middle;
+}
 
-.reception-schedule-table .ant-table-tbody .ant-tag {
+.reception-schedule-table .ant-table-thead > tr > th.ant-table-column-sort { background: #eaf2fc; }
+.reception-schedule-table .ant-table-tbody > tr > td.ant-table-column-sort { background: #f9fbfe; }
+.reception-schedule-table .ant-table-tbody > tr:hover > td.ant-table-cell { background: #f0f6fe; }
+
+.reception-schedule-table tr[tabindex]:focus-visible {
+  outline: 2px solid #0b5cad;
+  outline-offset: -2px;
+}
+
+.reception-table-cell {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 3px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.reception-table-primary {
+  color: #1e3450;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.reception-table-secondary {
+  color: #52657d;
+  font-size: 12px;
+}
+
+.reception-table-code { color: #0b4f9c; }
+.reception-table-numeric { font-variant-numeric: tabular-nums; }
+.reception-table-service { color: #263951; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+
+.reception-table-patient-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0b4f9c;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.reception-table-patient-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reception-table-doctor-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+.reception-table-doctor-meta:empty { display: none; }
+
+.reception-table-badge.ant-tag {
   max-width: 100%;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reception-table-state.ant-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.reception-table-state > span { text-wrap: balance; }
+
+.reception-table-state::before {
+  content: '';
+  flex: 0 0 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .reception-schedule-table .ant-table-tbody > tr.ant-table-placeholder > td {
@@ -232,6 +318,161 @@
 
 .reception-schedule-table .ant-skeleton { padding: 16px 20px; }
 .reception-schedule-table .ant-pagination { padding-inline: 16px; }
+
+.reception-visit.ant-card {
+  --visit-divider: #e3ebf5;
+  --visit-padding: clamp(16px, 2.2vw, 30px);
+  border-color: var(--visit-divider);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(11, 79, 156, 0.05);
+}
+
+.reception-visit .ant-card-head {
+  min-height: 0;
+  padding: 14px var(--visit-padding);
+  border-color: var(--visit-divider);
+}
+
+.reception-visit .ant-card-body { padding: var(--visit-padding); }
+
+.reception-visit-name {
+  color: #183153;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reception-visit-profile-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.reception-visit-section-title {
+  color: #263b56;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.reception-visit-profile {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px clamp(12px, 2vw, 26px);
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #f3f7fc;
+}
+
+.reception-visit-profile > div { grid-column: span 2; }
+
+.reception-visit-profile > :is(.reception-visit-profile-address, .reception-visit-profile-emergency) {
+  grid-column: span 3;
+  border-top: 1px solid var(--visit-divider);
+  padding-top: 10px;
+}
+
+.reception-visit-profile dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: #465a73;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.reception-visit-profile dt .anticon { color: #0b4f9c; }
+
+.reception-visit-profile dd {
+  margin: 0;
+  color: #1e3655;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.reception-visit-record {
+  border-top: 1px solid var(--visit-divider);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+
+.reception-visit-clinical,
+.reception-visit-billing {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.reception-visit-billing {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--visit-divider);
+}
+
+.reception-visit-steps { padding-block: 4px 14px; }
+
+.reception-visit-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  overflow-wrap: anywhere;
+}
+
+.reception-visit-service {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--visit-divider);
+  padding-top: 12px;
+}
+
+.reception-visit-fee {
+  padding: 10px 0;
+  border-top: 1px solid var(--visit-divider);
+}
+
+.reception-visit-line-name { overflow-wrap: anywhere; }
+
+.reception-visit-totals {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f3f7fc;
+}
+
+@media (max-width: 991px) {
+  .reception-visit-billing {
+    padding-inline-start: 0;
+    padding-top: 16px;
+    border-inline-start: 0;
+    border-top: 1px solid var(--visit-divider);
+  }
+}
+
+@media (max-width: 520px) {
+  .reception-visit-profile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    padding-inline: 12px;
+  }
+
+  .reception-visit-profile > div { grid-column: span 1; }
+
+  .reception-visit-profile > :is(.reception-visit-profile-identity, .reception-visit-profile-address, .reception-visit-profile-emergency) {
+    grid-column: 1 / -1;
+  }
+
+  .reception-visit-facts { grid-template-columns: 1fr; }
+  .reception-visit :is(.reception-visit-clinical, .reception-visit-billing) .ant-btn {
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+}
 
 @media (max-width: 1100px) {
   .reception-desk-header-inner { grid-template-columns: minmax(0, 1fr); }

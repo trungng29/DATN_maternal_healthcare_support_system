@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ApiError, apiRequest } from '../services/api';
+import { resolveStreamUrl } from '../services/apiUrls';
 import {
   getCurrentUser,
   login as loginRequest,
@@ -37,12 +38,13 @@ export function getSessionStorageKey(): string {
 interface StoredSession extends LoginResponse {
   remember: boolean;
 }
-type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
+type AuthStatus = 'loading' | 'anonymous' | 'authenticated' | 'unavailable';
 interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
   accessToken: string | null;
   refreshAccessToken(): Promise<string | null>;
+  retrySession(): void;
   signIn(values: LoginFormValues, remember: boolean): Promise<AuthUser>;
   signUp(values: RegisterFormValues): Promise<AuthUser>;
   signOut(): Promise<void>;
@@ -89,9 +91,16 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(() =>
     session ? 'loading' : 'anonymous',
   );
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const sessionRef = useRef(session);
   const sessionKeyRef = useRef(getSessionStorageKey());
   const refreshRef = useRef<Promise<StoredSession> | null>(null);
+
+  const retrySession = useCallback(() => {
+    if (!sessionRef.current) return;
+    setStatus('loading');
+    setRestoreAttempt((attempt) => attempt + 1);
+  }, []);
 
   const commit = useCallback((next: StoredSession | null) => {
     const previous = sessionRef.current;
@@ -139,7 +148,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     getCurrentUser(initial.accessToken)
       .then(({ user }) => {
-        if (active) commit({ ...initial, user });
+        if (active && sessionRef.current === initial) commit({ ...initial, user });
       })
       .catch(async (error) => {
         if (!active) return;
@@ -147,14 +156,19 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
           if (error instanceof ApiError && error.statusCode === 401)
             await renew();
           else throw error;
-        } catch {
-          if (active) commit(null);
+        } catch (reason) {
+          if (!active || sessionRef.current !== initial) return;
+          if (reason instanceof ApiError && [401, 403].includes(reason.statusCode)) {
+            commit(null);
+          } else {
+            setStatus('unavailable');
+          }
         }
       });
     return () => {
       active = false;
     };
-  }, [commit, renew]);
+  }, [commit, renew, restoreAttempt]);
 
   const signIn = useCallback(
     async (values: LoginFormValues, remember: boolean): Promise<AuthUser> => {
@@ -269,8 +283,9 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     async (path: string, signal?: AbortSignal): Promise<Response> => {
       let current = sessionRef.current;
       if (!current) throw new ApiError('Bạn cần đăng nhập để tiếp tục.', 401);
+      const url = resolveStreamUrl(path);
       let response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'}${path}`,
+        url,
         {
           headers: {
             Authorization: `Bearer ${current.accessToken}`,
@@ -282,7 +297,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       if (response.status === 401) {
         current = await renew();
         response = await fetch(
-          `${import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'}${path}`,
+          url,
           {
             headers: {
               Authorization: `Bearer ${current.accessToken}`,
@@ -308,13 +323,14 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       accessToken: session?.accessToken ?? null,
       refreshAccessToken,
+      retrySession,
       signIn,
       signUp,
       signOut,
       request,
       stream,
     }),
-    [status, session, refreshAccessToken, signIn, signUp, signOut, request, stream],
+    [status, session, refreshAccessToken, retrySession, signIn, signUp, signOut, request, stream],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
