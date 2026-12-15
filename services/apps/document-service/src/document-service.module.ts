@@ -8,6 +8,7 @@ import { ClinicalResultsController } from './clinical-results.controller';
 import { ClinicalResultsGrpcController } from './clinical-results-grpc.controller';
 import { ClinicalResultsService } from './clinical-results.service';
 import { MedicalReportPdfService } from './medical-report-pdf.service';
+import { ReportHeaderService } from './report-header.service';
 
 @Module({
   imports: [
@@ -21,6 +22,6 @@ import { MedicalReportPdfService } from './medical-report-pdf.service';
     ClinicalResultsGrpcController,
     DocumentController,
   ],
-  providers: [DocumentService, ClinicalResultsService, MedicalReportPdfService, ClinicalDoctorAccess],
+  providers: [DocumentService, ClinicalResultsService, MedicalReportPdfService, ClinicalDoctorAccess, ReportHeaderService],
 })
 export class DocumentServiceModule {}

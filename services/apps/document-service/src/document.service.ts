@@ -17,6 +17,7 @@ import {
   MedicalReportPdfService,
   type MedicalReportData,
 } from './medical-report-pdf.service';
+import { ReportHeaderService } from './report-header.service';
 
 @Injectable()
 export class DocumentService {
@@ -24,6 +25,7 @@ export class DocumentService {
     private readonly db: DocumentPrismaService,
     private readonly reportPdfService: MedicalReportPdfService,
     private readonly clinicalAccess: ClinicalDoctorAccess,
+    private readonly reportHeader: ReportHeaderService,
   ) {}
   private async authorizeDocument(doc: { patientId: string; ownerId: string; ownerType: string }, auth?: PublicAuthContext) {
     if (!auth) throw new ForbiddenException('AUTH_REQUIRED');
@@ -259,16 +261,17 @@ export class DocumentService {
     else if (auth.role === 'DOCTOR') await this.clinicalAccess.assertEncounter(auth, data.encounterId, encounter.patientId);
     else if (!['ADMIN', 'RECEPTIONIST', 'NURSE'].includes(auth.role)) throw new ForbiddenException('DOCUMENT_ACCESS_DENIED');
 
-    // 1. Sinh file PDF chuẩn y tế
-    const pdfBuffer = await this.reportPdfService.generateReportPdf(data);
+    const header = await this.reportHeader.resolve(encounter, auth);
+    const report = { ...data, ...header };
+    const pdfBuffer = await this.reportPdfService.generateReportPdf(report);
 
     // 2. Tên file chuẩn hóa
-    const safeName = (data.patientName || 'Benh_nhan')
+    const safeName = report.patientName
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-zA-Z0-9]/g, '_')
       .replace(/_+/g, '_');
-    const dateStr = (data.examinationDate || '').replace(/\D/g, '') || new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const dateStr = report.examinationDate.replace(/\D/g, '');
     const fileName = `Phieu_Kham_${safeName}_${dateStr}.pdf`;
 
     // 3. Kiểm tra xem đã có document report nào cho ca khám này chưa

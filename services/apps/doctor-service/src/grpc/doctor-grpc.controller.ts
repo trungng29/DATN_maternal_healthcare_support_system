@@ -48,6 +48,7 @@ export class DoctorGrpcController {
     'medical-record-service',
     'notification-service',
     'consultation-service',
+    'document-service',
   )
   async getDoctorEligibility(request: {
     doctorId: string;
