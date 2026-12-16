@@ -21,6 +21,7 @@ export class AppointmentGrpcController {
     'queue-service',
     'notification-service',
     'consultation-service',
+    'document-service',
   )
   @ServiceScopes('appointment:internal:read')
   async getAppointment(request: any) {

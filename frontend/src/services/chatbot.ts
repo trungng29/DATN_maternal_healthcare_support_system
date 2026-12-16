@@ -1,5 +1,5 @@
 ﻿const CHATBOT_BASE_URL =
-  import.meta.env.VITE_CHATBOT_BASE_URL ?? 'http://localhost:8000';
+  import.meta.env.VITE_CHATBOT_BASE_URL ?? 'http://127.0.0.1:8000';
 const CHATBOT_TIMEOUT_MS = 90_000;
 
 export type ChatbotResponseType =

@@ -66,6 +66,7 @@ export class PatientGrpcController {
     'receptionist-service',
     'medical-record-service',
     'appointment-service',
+    'document-service',
   )
   @ServiceScopes('patient:identity:read')
   async getPatientIdentity(request: { patientId: string; purpose?: string }) {
