@@ -182,6 +182,7 @@ async function main() {
       'queue.notification_relay_settings', 'appointment.notification_relay_settings',
       'billing.notification_relay_settings', 'consultation.notification_relay_settings',
       'medical-record.clinical_email_relay_settings',
+      'treatment-plan.treatment_plan_templates',
     ]);
     const populated = [];
     let complete = true;
