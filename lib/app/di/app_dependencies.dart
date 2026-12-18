@@ -1,4 +1,5 @@
 import '../../api/api_client.dart';
+import '../../features/health/repositories/health_repository.dart';
 import '../../api/repositories.dart';
 import '../../features/billing/repositories/billing_repository.dart';
 import '../../features/notifications/repositories/notification_repository.dart';
@@ -13,6 +14,7 @@ class AppDependencies {
     appointments = AppointmentRepository(this.api);
     queue = QueueRepository(this.api);
     billing = BillingRepository(this.api);
+    health = HealthRepository(this.api);
     notifications = NotificationRepository(this.api);
     booking = BookingRepository(this.api);
   }
@@ -22,6 +24,7 @@ class AppDependencies {
   late final AppointmentRepository appointments;
   late final QueueRepository queue;
   late final BillingRepository billing;
+  late final HealthRepository health;
   late final NotificationRepository notifications;
   late final BookingRepository booking;
 }

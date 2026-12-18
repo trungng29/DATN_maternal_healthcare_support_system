@@ -1,90 +1,132 @@
 import 'package:flutter/material.dart';
-import 'package:maternal_health_care/app_data.dart';
-import 'package:maternal_health_care/design.dart';
-import 'package:maternal_health_care/queue_widgets.dart';
 
-import 'package:maternal_health_care/features/queue/widgets/queue_section.dart';
+import '../../../app_data.dart';
+import '../../../design.dart';
+import '../../../core/widgets/auto_refresh.dart';
+import '../widgets/queue_section.dart';
+import '../widgets/queue_card.dart';
+import '../../appointments/views/appointment_detail_screen.dart';
 
-class QueueScreen extends StatelessWidget {
-  const QueueScreen({
-    super.key,
-    required this.store,
-    required this.onAppointments,
-    required this.onNotifications,
-  });
+class QueueScreen extends StatefulWidget {
+  const QueueScreen({super.key, required this.store, this.resourceId});
   final AppStore store;
-  final VoidCallback onAppointments;
-  final VoidCallback onNotifications;
+  final String? resourceId;
+  @override
+  State<QueueScreen> createState() => _QueueScreenState();
+}
+
+class _QueueScreenState extends State<QueueScreen> {
+  Appointment? resolved;
+  String? tracked;
+  bool matchesTicket(QueueJourney journey) {
+    final id = widget.resourceId;
+    return id == null ||
+        (tracked != null && tracked == journey.appointmentId) ||
+        id == journey.id ||
+        id == journey.appointmentId ||
+        journey.tickets.any((t) => t.id == id);
+  }
+
+  void track() {
+    final active = widget.store.queue;
+    if (active != null && matchesTicket(active)) tracked = active.appointmentId;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    track();
+    widget.store.queueVm.addListener(track);
+  }
+
+  @override
+  void dispose() {
+    widget.store.queueVm.removeListener(track);
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    final store = widget.store;
+    await store.queueVm.refresh(background: true);
+    if (!mounted || store.queueError != null) return;
+    final id = tracked;
+    if (id == null ||
+        resolved?.status == AppointmentStatus.completed ||
+        (store.queue != null && store.appointments.any((a) => a.id == id))) {
+      return;
+    }
+    try {
+      final value = await store.dependencies.appointments.detail(id);
+      if (mounted && tracked == value.id) setState(() => resolved = value);
+    } catch (_) {
+      // Never assume that a missing active journey means a completed visit.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final appointment = store.appointments
-        .where((item) => item.id == store.queue?.appointmentId)
-        .firstOrNull;
-    return AppRefreshIndicator(
-      onRefresh: store.refreshQueue,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
-        children: [
-          PageHeading(
-            'Hàng đợi',
-            subtitle: 'Theo dõi vé và công đoạn khám của bạn',
-            actions: [
-              IconAction(
-                Icons.notifications_none,
-                label: 'Mở thông báo',
-                onPressed: onNotifications,
-                badge: store.notificationsVm.unreadCount,
-              ),
-              IconButton(
-                tooltip: 'Làm mới hàng đợi',
-                onPressed: store.queueLoading ? null : store.refreshQueue,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          InkWell(
-            onTap: onAppointments,
-            borderRadius: BorderRadius.circular(18),
-            child: Panel(
-              padding: const EdgeInsets.all(13),
-              child: Row(
-                children: [
-                  const IconTile(Icons.calendar_month_outlined, size: 34),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Theo dõi theo lịch khám',
-                          style: AppText.label,
+    final store = widget.store;
+    return AutoRefresh(
+      changes: store.liveUpdates,
+      onRefresh: refresh,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Lượt khám của bạn')),
+        body: SafeArea(
+          child: ListenableBuilder(
+            listenable: store.queueVm,
+            builder: (context, _) {
+              final journey = store.queue;
+              final matches = journey != null && matchesTicket(journey);
+              final completed = resolved;
+              final appointment =
+                  store.appointments
+                      .where((a) => a.id == journey?.appointmentId)
+                      .firstOrNull ??
+                  (resolved?.id == journey?.appointmentId ? resolved : null);
+              return AppRefreshIndicator(
+                onRefresh: refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(18),
+                  children: [
+                    if (matches) ...[
+                      QueueSection(store: store),
+                      const SizedBox(height: 12),
+                      QueueTimeline(journey: journey, appointment: appointment),
+                    ] else if (completed != null &&
+                        completed.status == AppointmentStatus.completed) ...[
+                      Text(completed.service, style: AppText.section),
+                      const SizedBox(height: 12),
+                      QueueTimeline(journey: null, appointment: completed),
+                      const SizedBox(height: 16),
+                      AppButton(
+                        'Xem kết quả khám',
+                        onPressed: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AppointmentDetailScreen(
+                              store: store,
+                              appointment: completed,
+                            ),
+                          ),
                         ),
-                        Text(
-                          appointment == null
-                              ? 'Xem các lịch khám của bạn'
-                              : '${formatDate(appointment.startAt)} · ${appointment.service}',
-                          style: AppText.small,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, color: AppColors.muted),
-                ],
-              ),
-            ),
+                      ),
+                    ] else if (store.queueLoading)
+                      const SkeletonList(count: 1)
+                    else if (store.queueError != null)
+                      ErrorCard(store.queueError!, onRetry: store.refreshQueue)
+                    else
+                      const EmptyMessage(
+                        'Lượt khám không còn hoạt động',
+                        'Bạn có thể xem lại thông tin trong Lịch khám.',
+                        icon: Icons.event_available_outlined,
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
-          const SizedBox(height: 14),
-          QueueSection(store: store),
-          const SizedBox(height: 14),
-          QueueTimeline(journey: store.queue, appointment: appointment),
-          const SizedBox(height: 18),
-          const Text(
-            'Thông tin tự cập nhật khi bạn đang xem màn hình. Vui lòng chú ý thông báo gọi lượt tại phòng khám.',
-            style: AppText.small,
-          ),
-        ],
+        ),
       ),
     );
   }

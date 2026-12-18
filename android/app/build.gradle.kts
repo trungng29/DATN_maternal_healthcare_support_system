@@ -36,6 +36,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep the test patient and permissions separate from the demo app.
+            if (System.getenv("TAMAN_QA_INSTALL") == "1") applicationIdSuffix = ".qa"
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

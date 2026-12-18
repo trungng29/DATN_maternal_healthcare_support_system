@@ -46,7 +46,8 @@ class QueueTicket {
   String get stateLabel => switch (state) {
     'TICKET_STATE_WAITING' => 'Đang chờ',
     'TICKET_STATE_CALLED' => 'Đến lượt của bạn',
-    'TICKET_STATE_IN_SERVICE' => 'Đang phục vụ',
+    'TICKET_STATE_IN_SERVICE' =>
+      stage == 'CONSULTATION' ? 'Đang khám' : 'Đang phục vụ',
     'TICKET_STATE_COMPLETED' => 'Hoàn thành',
     'TICKET_STATE_SKIPPED' => 'Đã bỏ lượt',
     'TICKET_STATE_CANCELLED' => 'Đã hủy',
@@ -74,6 +75,33 @@ class QueueJourney {
   final String state;
   final String version;
   final List<QueueTicket> tickets;
+  QueueTicket? get activeTicket {
+    for (final state in [
+      'TICKET_STATE_CALLED',
+      'TICKET_STATE_IN_SERVICE',
+      'TICKET_STATE_WAITING',
+    ]) {
+      final current = tickets.where((t) => t.state == state).firstOrNull;
+      if (current != null) return current;
+    }
+    return null;
+  }
+
+  /// Retain the last known outcome without treating it as a live call.
+  QueueTicket? get displayTicket {
+    final active = activeTicket;
+    if (active != null) return active;
+    QueueTicket? latest;
+    for (final ticket in tickets) {
+      if (latest?.enqueuedAt == null ||
+          (ticket.enqueuedAt != null &&
+              !ticket.enqueuedAt!.isBefore(latest!.enqueuedAt!))) {
+        latest = ticket;
+      }
+    }
+    return latest;
+  }
+
   factory QueueJourney.fromJson(Map<String, dynamic> json) => QueueJourney(
     id: (json['journeyId'] ?? json['id']) as String,
     appointmentId: json['appointmentId'] as String?,

@@ -117,11 +117,14 @@ class ApiClient {
     try {
       final response = await dio.request<dynamic>(
         path,
-        data: data,
+        data: data is FormData ? data.clone() : data,
         queryParameters: query,
         cancelToken: cancelToken,
         options: Options(
           method: method,
+          contentType: data is FormData
+              ? Headers.multipartFormDataContentType
+              : null,
           responseType: streaming
               ? ResponseType.stream
               : binary

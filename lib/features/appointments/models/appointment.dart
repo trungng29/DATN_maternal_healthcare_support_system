@@ -36,6 +36,18 @@ class Appointment {
     this.cancellationReason,
     this.specialtyId,
     this.specialty,
+    this.encounterId,
+    this.patientId,
+    this.reasonForVisit,
+    this.channel,
+    this.selectionMode,
+    this.roomCode,
+    this.createdAt,
+    this.checkedInAt,
+    this.clinicalStartedAt,
+    this.completedAt,
+    this.cancelledAt,
+    this.rescheduleCount = 0,
   });
   final String id;
   final String code;
@@ -51,14 +63,36 @@ class Appointment {
   final String? cancellationReason;
   final String? specialtyId;
   final String? specialty;
+  final String? encounterId;
+  final String? patientId, reasonForVisit, channel, selectionMode, roomCode;
+  final DateTime? createdAt,
+      checkedInAt,
+      clinicalStartedAt,
+      completedAt,
+      cancelledAt;
+  final int rescheduleCount;
   String get statusLabel => status.label;
   factory Appointment.fromJson(Map<String, dynamic> json) {
+    DateTime? time(String key) =>
+        DateTime.tryParse(json[key]?.toString() ?? '');
     final pricing = json['pricing'] == null
         ? null
         : jsonObject(json['pricing']);
     return Appointment(
       id: json['id'] as String,
       code: json['appointmentCode'] as String,
+      encounterId: json['encounterId'] as String?,
+      patientId: json['patientId'] as String?,
+      reasonForVisit: (json['reasonForVisit'] as String?)?.trim(),
+      channel: json['channel'] as String?,
+      selectionMode: json['selectionMode'] as String?,
+      roomCode: json['roomCode'] as String?,
+      createdAt: time('createdAt'),
+      checkedInAt: time('checkedInAt') ?? time('checkInAt'),
+      clinicalStartedAt: time('clinicalStartedAt'),
+      completedAt: time('completedAt'),
+      cancelledAt: time('cancelledAt'),
+      rescheduleCount: json['rescheduleCount'] as int? ?? 0,
       service: pricing?['serviceName'] as String? ?? 'Lịch khám',
       startAt: DateTime.parse(json['startAt'] as String).toLocal(),
       endAt: DateTime.parse(json['endAt'] as String).toLocal(),
@@ -72,6 +106,7 @@ class Appointment {
       estimatedTotal: pricing?['estimatedTotalMinor'] as int?,
       cancellationReason: json['cancellationReason'] as String?,
       specialtyId: json['specialtyId'] as String?,
+      specialty: json['specialtyName'] as String?,
     );
   }
   Appointment withDoctor(String name, {String? specialtyName}) => Appointment(
@@ -89,5 +124,17 @@ class Appointment {
     cancellationReason: cancellationReason,
     specialtyId: specialtyId,
     specialty: specialtyName ?? specialty,
+    encounterId: encounterId,
+    patientId: patientId,
+    reasonForVisit: reasonForVisit,
+    channel: channel,
+    selectionMode: selectionMode,
+    roomCode: roomCode,
+    createdAt: createdAt,
+    checkedInAt: checkedInAt,
+    clinicalStartedAt: clinicalStartedAt,
+    completedAt: completedAt,
+    cancelledAt: cancelledAt,
+    rescheduleCount: rescheduleCount,
   );
 }

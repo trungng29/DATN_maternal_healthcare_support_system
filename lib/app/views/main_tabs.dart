@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../features/appointments/views/booking_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:maternal_health_care/app_data.dart';
 import 'package:maternal_health_care/design.dart';
@@ -8,7 +10,6 @@ import 'package:maternal_health_care/placeholder_screens.dart';
 import 'package:maternal_health_care/flow_screens.dart';
 import 'package:maternal_health_care/tab_screens.dart';
 
-import '../../features/billing/viewmodels/billing_view_model.dart';
 import '../../features/notifications/models/notification_destination.dart';
 import '../../core/widgets/auto_refresh.dart';
 
@@ -20,7 +21,10 @@ class MainTabs extends StatefulWidget {
 }
 
 class _MainTabsState extends State<MainTabs> with WidgetsBindingObserver {
-  int tab = 0;
+  PatientTab tab = PatientTab.home;
+  int calendarKey = 0;
+  late BookingDraft draft = BookingDraft(widget.store);
+  bool get hasDraft => draft.vm.service != null && draft.vm.created == null;
   bool foreground = true;
   StreamSubscription<NotificationDestination>? _pushTaps;
   @override
@@ -42,38 +46,89 @@ class _MainTabsState extends State<MainTabs> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    draft.dispose();
     unawaited(_pushTaps?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  void changeTab(int index) {
+  void changeTab(PatientTab index) {
     setState(() => tab = index);
   }
 
+  void openCalendar({String? status}) {
+    if (widget.store.appointmentStatus != status) {
+      widget.store.selectAppointmentStatus(status);
+    }
+    calendarKey++;
+    changeTab(PatientTab.appointments);
+  }
+
+  Future<void> openBooking() async {
+    if (draft.vm.created != null) {
+      draft.dispose();
+      draft = BookingDraft(widget.store);
+    }
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (bookingContext) => BookingScreen(
+          store: widget.store,
+          active: true,
+          draft: draft,
+          onAppointment: openAppointment,
+          onHistory: () {
+            Navigator.pop(bookingContext);
+            openCalendar();
+          },
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void openQueue([String? id]) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => QueueScreen(store: widget.store, resourceId: id),
+    ),
+  );
   void openAppointment(Appointment item) => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) =>
           AppointmentDetailScreen(store: widget.store, appointment: item),
     ),
   );
-  void openInvoice([
-    InvoicePresentation invoice = const InvoicePresentation(),
-  ]) => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      settings: const RouteSettings(name: '/invoice-preview'),
-      builder: (_) => InvoiceDetailScreen(
-        updates: widget.store.liveUpdates,
-        vm: InvoiceDetailViewModel(
-          widget.store.dependencies.billing,
-          invoice.invoiceId ??
-              widget.store.billingVm.outstandingInvoice?.id ??
-              '',
-        ),
-        onHome: () => changeTab(0),
-      ),
-    ),
-  );
+  Future<void> openInvoiceVisit(String id) async {
+    final owner = widget.store.patient?.id;
+    if (owner == null) return;
+    try {
+      final invoice = await widget.store.dependencies.billing.detail(id);
+      if (!mounted || widget.store.patient?.id != owner) return;
+      final visitId = invoice.appointmentId;
+      if (invoice.id == id &&
+          invoice.patientId == owner &&
+          visitId != null &&
+          visitId.isNotEmpty) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AppointmentDetailScreen(
+              store: widget.store,
+              appointmentId: visitId,
+            ),
+          ),
+        );
+        return;
+      }
+      showAppMessage(context, 'Thông báo này không gắn với lịch khám nào.');
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, 'Chưa mở được lịch khám. Vui lòng thử lại.');
+      }
+    }
+  }
+
   void openNotifications() => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => NotificationsScreen(
@@ -105,8 +160,7 @@ class _MainTabsState extends State<MainTabs> with WidgetsBindingObserver {
     if (!mounted || widget.store.phase != SessionPhase.ready) return;
     switch (destination.target) {
       case NotificationTarget.queue:
-        Navigator.popUntil(context, (route) => route.isFirst);
-        changeTab(2);
+        openQueue(destination.resourceId);
       case NotificationTarget.appointment:
         final id = destination.resourceId;
         if (id != null) {
@@ -121,7 +175,7 @@ class _MainTabsState extends State<MainTabs> with WidgetsBindingObserver {
         }
       case NotificationTarget.invoice:
         if (destination.resourceId != null) {
-          openInvoice(InvoicePresentation(id: destination.resourceId));
+          unawaited(openInvoiceVisit(destination.resourceId!));
         }
       case NotificationTarget.inbox:
         if (ModalRoute.of(context)?.isCurrent ?? false) openNotifications();
@@ -139,30 +193,28 @@ class _MainTabsState extends State<MainTabs> with WidgetsBindingObserver {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: IndexedStack(
-              index: tab,
+              index: tab.index,
               children: [
                 HomeScreen(
                   store: widget.store,
-                  onTab: changeTab,
+                  active: tab == PatientTab.home,
+                  onCalendar: () => openCalendar(
+                    status: AppointmentStatus.completed.apiValue,
+                  ),
+                  onBook: openBooking,
+                  hasDraft: hasDraft,
+                  onProfile: () => changeTab(PatientTab.profile),
+                  onQueue: () => openQueue(),
                   onAppointment: openAppointment,
-                  onInvoice: () => openInvoice(),
                   onNotifications: openNotifications,
                 ),
                 AppointmentsScreen(
+                  key: ValueKey(calendarKey),
                   store: widget.store,
-                  active: tab == 1,
+                  active: tab == PatientTab.appointments,
+                  onBook: openBooking,
+                  hasDraft: hasDraft,
                   onAppointment: openAppointment,
-                  onNotifications: openNotifications,
-                ),
-                QueueScreen(
-                  store: widget.store,
-                  onAppointments: () => changeTab(1),
-                  onNotifications: openNotifications,
-                ),
-                InvoicesScreen(
-                  vm: widget.store.billingVm,
-                  unreadCount: widget.store.notificationsVm.unreadCount,
-                  onInvoice: openInvoice,
                   onNotifications: openNotifications,
                 ),
                 ProfileScreen(
@@ -180,29 +232,24 @@ class _MainTabsState extends State<MainTabs> with WidgetsBindingObserver {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: changeTab,
+        selectedIndex: tab.index,
+        onDestinationSelected: (i) => changeTab(PatientTab.values[i]),
         backgroundColor: Colors.white,
         indicatorColor: AppColors.blueSoft,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home, color: AppColors.blue),
             label: 'Tổng quan',
           ),
           NavigationDestination(
             icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month, color: AppColors.blue),
             label: 'Lịch khám',
           ),
           NavigationDestination(
-            icon: Icon(Icons.format_list_numbered_outlined),
-            label: 'Hàng đợi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            label: 'Hóa đơn',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person, color: AppColors.blue),
             label: 'Cá nhân',
           ),
         ],

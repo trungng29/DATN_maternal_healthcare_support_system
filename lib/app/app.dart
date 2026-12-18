@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:maternal_health_care/app_data.dart';
 import 'package:maternal_health_care/design.dart';
 
@@ -9,6 +10,8 @@ import 'package:maternal_health_care/app/views/main_tabs.dart';
 import 'package:maternal_health_care/flow_screens.dart';
 
 import '../core/widgets/auto_refresh.dart';
+import '../features/queue/views/queue_screen.dart';
+import '../features/home/views/home_screen.dart' show HomeCardVisibility;
 import '../core/config/app_brand.dart';
 
 class MaternalHealthCareApp extends StatefulWidget {
@@ -48,14 +51,17 @@ class _MaternalHealthCareAppState extends State<MaternalHealthCareApp>
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: AppBrand.name,
+    locale: const Locale('vi', 'VN'),
+    supportedLocales: const [Locale('vi', 'VN')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     home: AnimatedBuilder(
       animation: store,
       builder: (context, _) {
         // Replacing this Navigator removes every private route on logout/expiry.
-        return Navigator(
-          observers: [appRouteObserver],
+        return _SessionNavigator(
+          store: store,
           key: ValueKey(
             '${store.user?.id ?? 'anonymous'}:${store.phase == SessionPhase.ready}',
           ),
@@ -102,9 +108,118 @@ class _MaternalHealthCareAppState extends State<MaternalHealthCareApp>
               },
             ),
           ],
-          onDidRemovePage: (_) {},
         );
       },
     ),
   );
+}
+
+// A session key discards private routes on logout. Android Back must reach
+// this inner navigator before the system closes the root activity.
+class _SessionNavigator extends StatefulWidget {
+  const _SessionNavigator({
+    super.key,
+    required this.store,
+    required this.pages,
+  });
+  final AppStore store;
+  final List<Page<dynamic>> pages;
+  @override
+  State<_SessionNavigator> createState() => _SessionNavigatorState();
+}
+
+class _SessionNavigatorState extends State<_SessionNavigator> {
+  final key = GlobalKey<NavigatorState>();
+  String? dismissed;
+  bool homeCardVisible = false;
+  @override
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    final ticket = store.queue?.activeTicket;
+    final stamp = '${ticket?.id}:${ticket?.version}:${ticket?.calledAt}';
+    final navigator = NavigatorPopHandler<Object?>(
+      onPopWithResult: (result) {
+        key.currentState?.maybePop(result);
+      },
+      child: Navigator(
+        key: key,
+        observers: [appRouteObserver],
+        pages: widget.pages,
+        onDidRemovePage: (_) {},
+      ),
+    );
+
+    if (store.phase != SessionPhase.ready) return navigator;
+    // Keep the active ticket fresh even when a nested route covers the tabs.
+    return AutoRefresh(
+      changes: store.liveUpdates,
+      onRefresh: () => store.queueVm.refresh(background: true),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          NotificationListener<HomeCardVisibility>(
+            onNotification: (event) {
+              if (homeCardVisible != event.visible) {
+                setState(() => homeCardVisible = event.visible);
+              }
+              return true;
+            },
+            child: navigator,
+          ),
+          if (!homeCardVisible &&
+              ticket != null &&
+              ticket.state == 'TICKET_STATE_CALLED' &&
+              dismissed != stamp)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                minimum: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Material(
+                  elevation: 6,
+                  color: AppColors.blue,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: ListTile(
+                      textColor: Colors.white,
+                      iconColor: Colors.white,
+                      leading: const Icon(Icons.campaign_outlined),
+                      title: Text(
+                        'Đến lượt của bạn · ${ticket.code}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        ticket.room == 'Chưa phân phòng'
+                            ? 'Xem thông tin lượt khám'
+                            : 'Mời bạn đến ${ticket.room} · Xem lượt khám',
+                      ),
+                      onTap: () {
+                        setState(() => dismissed = stamp);
+                        key.currentState?.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => QueueScreen(
+                              store: store,
+                              resourceId: ticket.id,
+                            ),
+                          ),
+                        );
+                      },
+                      trailing: IconButton(
+                        tooltip: 'Đóng thông báo gọi số',
+                        onPressed: () => setState(() => dismissed = stamp),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

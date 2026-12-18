@@ -289,34 +289,39 @@ class BookingViewModel extends ViewModel {
     await loadQuote();
   }
 
-  Future<void> loadQuote() async {
-    if (service == null || (mode == BookingMode.doctor && doctor == null)) {
+  Future<void> loadQuote({bool refresh = false}) async {
+    final chosen = service;
+    if (chosen == null || (mode == BookingMode.doctor && doctor == null)) {
       return;
     }
-    final captured = revision;
     final request = ++_quoteRequest;
-    quoteLoading = true;
     quoteError = null;
-    emit();
-    try {
-      final at = slot?.startAt ?? DateTime.parse('${date}T00:00:00+07:00');
-      final result = await repository.quote(
-        service!.id,
-        slot?.rank ?? doctor?.rank ?? 'BASIC',
-        at,
-      );
-      if (current(captured) && request == _quoteRequest) quote = result;
-    } catch (exception) {
-      if (current(captured) && request == _quoteRequest) {
+    if (refresh) {
+      quoteLoading = true;
+      emit();
+      try {
+        final rows = await repository.services();
+        if (disposed || request != _quoteRequest) return;
+        final updated = rows
+            .where((s) => s.id == chosen.id && s.enabled)
+            .firstOrNull;
+        if (updated == null) {
+          throw const ApiException('Dịch vụ không còn mở đặt lịch.');
+        }
+        service = updated;
+      } catch (e) {
+        if (disposed || request != _quoteRequest) return;
         quote = null;
-        quoteError = errorMessage(exception);
-      }
-    } finally {
-      if (current(captured) && request == _quoteRequest) {
+        quoteError = errorMessage(e);
         quoteLoading = false;
         emit();
+        return;
       }
     }
+    quote = BookingQuote.forSelection(service!, mode, doctor);
+    quoteLoading = false;
+    if (quote == null) quoteError = 'Chưa có giá cho lựa chọn này. Vui lòng tải lại hoặc chọn dịch vụ khác.';
+    emit();
   }
 
   Future<bool> confirm(String notes, {required bool profileComplete}) async {
@@ -410,6 +415,7 @@ class BookingViewModel extends ViewModel {
   void _clearSelection({bool invalidateSlots = true}) {
     if (invalidateSlots) _slotsRequest++;
     _quoteRequest++;
+    quoteError = null;
     _ticker?.cancel();
     slotsLoading = false;
     quoteLoading = false;

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../features/health/viewmodels/today_schedule.dart';
+
 import '../../api/api_client.dart';
 import '../../models.dart';
 import '../../core/viewmodels/view_model.dart';
@@ -8,11 +10,12 @@ import '../../features/appointments/viewmodels/appointments_view_model.dart';
 import '../../features/profile/viewmodels/profile_view_model.dart';
 import '../../features/queue/viewmodels/queue_view_model.dart';
 import '../di/app_dependencies.dart';
-import '../../features/billing/viewmodels/billing_view_model.dart';
 import '../../features/notifications/viewmodels/notifications_view_model.dart';
 import '../../features/notifications/services/push_service.dart';
 import '../../features/notifications/repositories/live_updates_repository.dart';
 import '../../features/notifications/viewmodels/live_updates_view_model.dart';
+
+enum PatientTab { home, appointments, profile }
 
 /// Application coordinator. Feature state lives in the injected ViewModels.
 class AppViewModel extends ViewModel {
@@ -31,11 +34,14 @@ class AppViewModel extends ViewModel {
     );
     appointmentsVm = AppointmentsViewModel(this.dependencies.appointments);
     queueVm = QueueViewModel(this.dependencies.queue);
-    billingVm = BillingViewModel(this.dependencies.billing);
+    today = TodaySchedule(this.dependencies.health);
     notificationsVm = NotificationsViewModel(this.dependencies.notifications);
     liveUpdates = LiveUpdatesViewModel(
       LiveUpdatesRepository(this.dependencies.api),
     );
+    appointmentEvents = LiveUpdatesViewModel(
+      LiveUpdatesRepository(this.dependencies.api, appointments: true),
+    )..addListener(liveUpdates.invalidate);
     push = PushViewModel(
       this.dependencies.notifications,
       gateway: pushGateway,
@@ -43,16 +49,20 @@ class AppViewModel extends ViewModel {
       enabled: enablePush,
     );
     this.dependencies.api.onSessionEnding = () async {
-      liveUpdates.stop();
+      _stopLive();
+      today.reset();
+      await today.alarms.clear();
       await push.deactivate();
     };
+    liveUpdates.addListener(today.invalidate);
+    liveUpdates.addListener(appointmentsVm.invalidateHistory);
     push.onInboxChanged = refreshNotifications;
     session.addListener(_sessionChanged);
     for (final vm in [
       profile,
       appointmentsVm,
       queueVm,
-      billingVm,
+      today,
       notificationsVm,
       push,
     ]) {
@@ -64,19 +74,29 @@ class AppViewModel extends ViewModel {
   late final ProfileViewModel profile;
   late final AppointmentsViewModel appointmentsVm;
   late final QueueViewModel queueVm;
-  late final BillingViewModel billingVm;
+  late final TodaySchedule today;
   late final NotificationsViewModel notificationsVm;
   late final PushViewModel push;
-  late final LiveUpdatesViewModel liveUpdates;
+  late final LiveUpdatesViewModel liveUpdates, appointmentEvents;
+  void _startLive() {
+    liveUpdates.start();
+    appointmentEvents.start();
+  }
+
+  void _stopLive() {
+    appointmentEvents.stop();
+    liveUpdates.stop();
+  }
+
   bool _foreground = true;
   bool _dashboardLoaded = false;
   void _sessionChanged() {
     if (session.user == null) {
-      liveUpdates.stop();
+      _stopLive();
       _dashboardLoaded = false;
       appointmentsVm.reset();
       queueVm.reset();
-      billingVm.reset();
+      today.reset();
       notificationsVm.reset();
     } else if (session.phase == SessionPhase.ready && !_dashboardLoaded) {
       _dashboardLoaded = true;
@@ -84,12 +104,11 @@ class AppViewModel extends ViewModel {
       unawaited(loadAppointments());
       unawaited(loadUpcoming());
       unawaited(refreshQueue());
-      unawaited(billingVm.load());
-      unawaited(billingVm.loadSummary());
+      unawaited(today.reload(patient!.id));
       unawaited(notificationsVm.load());
       unawaited(push.activate(user!.id));
     }
-    if (session.phase == SessionPhase.ready && _foreground) liveUpdates.start();
+    if (session.phase == SessionPhase.ready && _foreground) _startLive();
     emit();
   }
 
@@ -162,23 +181,23 @@ class AppViewModel extends ViewModel {
   void setForeground(bool value) {
     _foreground = value;
     if (value && phase == SessionPhase.ready) {
-      liveUpdates.start();
+      _startLive();
+      if (patient != null) unawaited(today.reload(patient!.id));
       if (user != null) unawaited(push.activate(user!.id));
     } else {
-      liveUpdates.stop();
+      _stopLive();
     }
   }
 
-  Future<void> refreshTab(int tab) async {
+  Future<void> refreshTab(PatientTab tab) async {
     if (disposed || phase != SessionPhase.ready || !_foreground) return;
     await Future.wait<void>([
       notificationsVm.load(background: true),
-      if (tab == 0 || tab == 4) profile.refresh(),
-      if (tab == 0 || tab == 1) appointmentsVm.loadUpcoming(background: true),
-      if (tab == 1) appointmentsVm.load(background: true),
-      if (tab == 0 || tab == 2) queueVm.refresh(background: true),
-      if (tab == 3) billingVm.load(background: true),
-      if (tab == 0 || tab == 3) billingVm.loadSummary(background: true),
+      if (tab != PatientTab.appointments) profile.refresh(),
+      if (tab == PatientTab.home) appointmentsVm.loadUpcoming(background: true),
+      if (tab == PatientTab.appointments) appointmentsVm.load(background: true),
+      if (tab == PatientTab.home && patient != null)
+        today.reload(patient!.id, background: true),
     ]);
   }
 
@@ -186,12 +205,13 @@ class AppViewModel extends ViewModel {
   void dispose() {
     session.removeListener(_sessionChanged);
     api.onSessionEnding = null;
+    appointmentEvents.dispose();
     liveUpdates.dispose();
     for (final vm in [
       profile,
       appointmentsVm,
       queueVm,
-      billingVm,
+      today,
       notificationsVm,
       push,
     ]) {

@@ -80,6 +80,9 @@ Future<void> mountHistory(
               child: AnimatedBuilder(
                 animation: store,
                 builder: (context, _) => AppointmentsScreen(
+                  active: true,
+                  hasDraft: false,
+                  onBook: () {},
                   store: store,
                   onAppointment: onAppointment ?? (_) {},
                   onNotifications: () {},
@@ -282,6 +285,44 @@ void main() {
   });
 
   testWidgets(
+    'List cards show hospital time, open the selected visit and hide stale rooms during reassignment',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final fake = FakeApi(persisted: true);
+      final body = event(
+        'new',
+        hospitalDay(DateTime.now()),
+        hour: 17,
+        minute: 30,
+        status: 'REASSIGNMENT_REQUIRED',
+      )..['roomName'] = 'Phòng khám cũ';
+      fake.overrides['/api/appointment/appointments'] = (_) => reply({
+        'items': [body],
+      });
+      Appointment? opened;
+      await mountHistory(
+        tester,
+        fake,
+        scale: 1.6,
+        onAppointment: (a) => opened = a,
+      );
+      expect(find.text('1 lịch hẹn'), findsOneWidget);
+      expect(find.text('17:30 – 18:00'), findsOneWidget);
+      expect(find.text('Đang phân công lại bác sĩ'), findsOneWidget);
+      expect(find.text('Phòng khám cũ'), findsNothing);
+      await tester.ensureVisible(find.text('Chi tiết'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chi tiết'));
+      expect(opened?.id, 'new');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'History remains the default and the timetable opens details at 320px',
     (tester) async {
       tester.view.physicalSize = const Size(320, 720);
@@ -310,7 +351,7 @@ void main() {
         ),
         isEmpty,
       );
-      await tester.tap(find.text('Thời khóa biểu'));
+      await tester.tap(find.text('Lịch tuần'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('appointment-week-grid')),
@@ -365,7 +406,7 @@ void main() {
         'nextPageToken': null,
       });
       await mountHistory(tester, fake);
-      await tester.tap(find.text('Thời khóa biểu'));
+      await tester.tap(find.text('Lịch tuần'));
       await tester.pumpAndSettle();
       int count() => fake.adapter.requests
           .where((r) => r.queryParameters.containsKey('to'))
@@ -381,7 +422,7 @@ void main() {
       await tester.pump(const Duration(seconds: 16));
       await tester.pumpAndSettle();
       expect(count(), hidden);
-      await tester.tap(find.text('Thời khóa biểu'));
+      await tester.tap(find.text('Lịch tuần'));
       await tester.pumpAndSettle();
       expect(count(), greaterThan(hidden));
       await tester.scrollUntilVisible(
@@ -434,10 +475,21 @@ void main() {
         });
       };
       await mountHistory(tester, fake, scale: 1.4);
-      await tester.tap(find.text('Thời khóa biểu'));
+      await tester.tap(find.text('Lịch tuần'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Tuần sau'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Tuần này chưa có lịch khám'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(AppointmentCalendarScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Tuần này chưa có lịch khám'), findsOneWidget);
       expect(
@@ -447,6 +499,17 @@ void main() {
         hospitalMidnightUtc(week.add(const Duration(days: 7)))
             .toIso8601String(),
       );
+      await tester.scrollUntilVisible(
+        find.text('Hôm nay'),
+        -100,
+        scrollable: find
+            .descendant(
+              of: find.byType(AppointmentCalendarScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Hôm nay'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -464,10 +527,21 @@ void main() {
         find.byKey(const ValueKey('appointment-week-grid')),
         findsOneWidget,
       );
-      final bookedChip = find.widgetWithText(ChoiceChip, 'Đã đặt lịch');
-      await Scrollable.ensureVisible(tester.element(bookedChip), alignment: .5);
+      await tester.tap(find.text('Tất cả'));
       await tester.pumpAndSettle();
+      final bookedChip = find.text('Đã đặt lịch').last;
       await tester.tap(bookedChip);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Tuần này chưa có lịch khám'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(AppointmentCalendarScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Tuần này chưa có lịch khám'), findsOneWidget);
       expect(

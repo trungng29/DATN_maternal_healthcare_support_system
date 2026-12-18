@@ -23,54 +23,53 @@ class QueueCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: const BoxDecoration(
-              color: Color(0xFFE3F2FC),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'LƯỢT KHÁM CỦA BẠN',
-                  style: TextStyle(
-                    color: AppColors.blue,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .6,
+          if (current != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: const BoxDecoration(
+                color: AppColors.blueSoft,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'LƯỢT KHÁM CỦA BẠN',
+                    style: TextStyle(
+                      color: AppColors.blue,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .6,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  current?.code ?? '—',
-                  style: AppText.pageTitle.copyWith(
-                    fontSize: 27,
-                    color: AppColors.blue,
+                  const SizedBox(height: 4),
+                  Text(
+                    current.code,
+                    style: AppText.pageTitle.copyWith(
+                      fontSize: 27,
+                      color: AppColors.blue,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  current == null
-                      ? 'Phòng và công đoạn chờ cập nhật'
-                      : '${current.stageLabel} · ${current.room}',
-                  style: AppText.small,
-                ),
-                if (current != null) ...[
-                  const SizedBox(height: 10),
-                  StatusPill(
-                    current.stateLabel,
-                    tone: current.state == 'TICKET_STATE_CALLED'
-                        ? 'warning'
-                        : current.state == 'TICKET_STATE_COMPLETED'
-                        ? 'success'
-                        : 'info',
+                  const SizedBox(height: 5),
+                  Text(
+                    '${current.stageLabel} · ${current.room}',
+                    style: AppText.small,
                   ),
+                  ...[
+                    const SizedBox(height: 10),
+                    StatusPill(
+                      current.stateLabel,
+                      tone: current.state == 'TICKET_STATE_CALLED'
+                          ? 'warning'
+                          : current.state == 'TICKET_STATE_COMPLETED'
+                          ? 'success'
+                          : 'info',
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
@@ -92,72 +91,12 @@ class QueueCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 22),
                 ],
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Đang phục vụ', style: AppText.small),
-                          Text(
-                            '—',
-                            style: AppText.pageTitle.copyWith(fontSize: 42),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          current?.ordinal?.toString() ?? '—',
-                          style: AppText.pageTitle.copyWith(fontSize: 27),
-                        ),
-                        const Text('Số của bạn', style: AppText.small),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 17),
-                const Row(
-                  children: [
-                    Expanded(
-                      child: Text('Tiến độ lượt khám', style: AppText.small),
-                    ),
-                    Text('—', style: AppText.label),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: AppColors.blueSoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Wrap(
-                  spacing: 18,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    Text('Số người phía trước: —', style: AppText.small),
-                    Text('Thời gian chờ dự kiến: —', style: AppText.small),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Thống kê hàng chờ đang được hoàn thiện.',
-                  style: AppText.small,
-                ),
-                if (!compact && current?.enqueuedAt != null)
-                  InfoPair(
-                    'Nhận vé',
-                    '${formatDate(current!.enqueuedAt!)} · ${formatTime(current.enqueuedAt!)}',
-                  ),
-                if (!compact && current?.calledAt != null)
-                  InfoPair('Gọi lượt', formatTime(current!.calledAt!)),
+                if (current?.ordinal != null)
+                  InfoPair('Số thứ tự', current!.ordinal.toString()),
+                if (current?.enqueuedAt != null)
+                  InfoPair('Giờ nhận lượt', formatTime(current!.enqueuedAt!)),
+                if (current?.calledAt != null)
+                  InfoPair('Giờ gọi lượt', formatTime(current!.calledAt!)),
                 if (onFollow != null) ...[
                   const SizedBox(height: 15),
                   AppButton(
@@ -193,7 +132,7 @@ class QueueTimeline extends StatelessWidget {
             const Text('Theo dõi hàng đợi', style: AppText.pageTitle),
             const SizedBox(height: 12),
             const Text(
-              'Trạng thái lượt khám được cập nhật bởi phòng khám. Hãy theo dõi vé và thông báo gọi lượt tại phòng. Các chỉ số có dấu “—” chưa có dữ liệu.',
+              'Trạng thái lượt khám được cập nhật bởi phòng khám. Hãy theo dõi vé và thông báo gọi lượt tại phòng.',
               style: AppText.body,
             ),
             const SizedBox(height: 20),
@@ -205,34 +144,47 @@ class QueueTimeline extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context) {
-    final tickets = journey?.tickets ?? <QueueTicket>[];
-    final current =
-        tickets
-            .where(
-              (ticket) => const {
-                'TICKET_STATE_CALLED',
-                'TICKET_STATE_IN_SERVICE',
-              }.contains(ticket.state),
-            )
-            .firstOrNull ??
-        tickets
-            .where((ticket) => ticket.state == 'TICKET_STATE_WAITING')
-            .firstOrNull;
+    final current = journey?.activeTicket;
     final state = current?.state;
-    final complete = journey?.state == 'JOURNEY_STATE_COMPLETED';
+    final complete =
+        journey?.state == 'JOURNEY_STATE_COMPLETED' ||
+        appointment?.status == AppointmentStatus.completed;
     final checkedIn =
+        journey != null ||
+        complete ||
         appointment != null &&
-        const {
-          AppointmentStatus.checkedIn,
-          AppointmentStatus.inClinicalCare,
-          AppointmentStatus.completed,
-        }.contains(appointment!.status);
+            const {
+              AppointmentStatus.checkedIn,
+              AppointmentStatus.inClinicalCare,
+              AppointmentStatus.completed,
+            }.contains(appointment!.status);
+    final previous = journey?.displayTicket;
+    if (!complete && current == null && previous != null) {
+      final message = switch (previous.state) {
+        'TICKET_STATE_SKIPPED' => 'Lượt này đã được bỏ qua. Vui lòng liên hệ quầy tiếp nhận để được hỗ trợ.',
+        'TICKET_STATE_CANCELLED' =>
+          'Số thứ tự này đã bị hủy. Liên hệ quầy tiếp nhận nếu cần hỗ trợ.',
+        'TICKET_STATE_COMPLETED' => 'Đã hoàn thành bước này. Thông tin tiếp theo sẽ hiển thị khi phòng khám cập nhật.',
+        _ => 'Đang chờ thông tin từ phòng khám.',
+      };
+      return Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(previous.stageLabel, style: AppText.section),
+            const SizedBox(height: 8),
+            Text(message, style: AppText.body),
+          ],
+        ),
+      );
+    }
     final called = state == 'TICKET_STATE_CALLED';
     final inService = state == 'TICKET_STATE_IN_SERVICE';
     final waiting = state == 'TICKET_STATE_WAITING';
+    final hasRoom = current?.room != 'Chưa phân phòng';
     final steps = <(String, String, bool, bool)>[
       (
-        'Đã check-in',
+        'Tiếp nhận',
         checkedIn ? 'Đã tiếp nhận tại phòng khám' : 'Chờ thông tin tiếp nhận',
         checkedIn,
         false,
@@ -240,7 +192,11 @@ class QueueTimeline extends StatelessWidget {
       (
         'Đang chờ',
         waiting
-            ? 'Đang chờ tại ${current!.room}'
+            ? hasRoom
+                  ? 'Đang chờ tại ${current!.room}'
+                  : 'Đang chờ phân phòng'
+            : called || inService || complete
+            ? 'Đã qua bước chờ'
             : 'Thông tin hàng chờ sẽ được cập nhật',
         called || inService || complete,
         waiting,
@@ -248,7 +204,11 @@ class QueueTimeline extends StatelessWidget {
       (
         'Đã được gọi',
         called
-            ? 'Vui lòng đến ${current!.room}'
+            ? hasRoom
+                  ? 'Vui lòng đến ${current!.room}'
+                  : 'Liên hệ quầy tiếp nhận để biết phòng'
+            : inService || complete
+            ? 'Đã tiếp nhận lượt khám'
             : 'Theo dõi thông báo gọi lượt',
         inService || complete,
         called,
@@ -256,7 +216,11 @@ class QueueTimeline extends StatelessWidget {
       (
         'Đang khám',
         inService
-            ? 'Đang phục vụ tại ${current!.room}'
+            ? hasRoom
+                  ? 'Đang phục vụ tại ${current!.room}'
+                  : 'Đang được phục vụ'
+            : complete
+            ? 'Đã kết thúc khám'
             : 'Chờ thông tin từ phòng khám',
         complete,
         inService,

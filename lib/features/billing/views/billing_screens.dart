@@ -80,7 +80,7 @@ class InvoiceTile extends StatelessWidget {
                 child: Text(
                   invoice.data == null
                       ? 'Ngày tạo — · Hạn thanh toán —'
-                      : 'Tạo ${formatDate(invoice.data!.createdAt)} · Hạn ${invoice.data!.dueAt == null ? '—' : formatDate(invoice.data!.dueAt!)}',
+                      : 'Tạo ${formatDate(invoice.data!.createdAt)}${invoice.data!.dueAt == null ? '' : ' · Hạn ${formatDate(invoice.data!.dueAt!)}'}',
                   style: AppText.small,
                 ),
               ),
@@ -317,14 +317,15 @@ class PaymentResultScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 9),
-      AppButton(
-        'Về trang chủ',
-        secondary: true,
-        onPressed: () {
-          Navigator.popUntil(context, (route) => route.isFirst);
-          onHome?.call();
-        },
-      ),
+      if (onHome != null)
+        AppButton(
+          'Về trang chủ',
+          secondary: true,
+          onPressed: () {
+            Navigator.popUntil(context, (route) => route.isFirst);
+            onHome?.call();
+          },
+        ),
     ],
   );
 }

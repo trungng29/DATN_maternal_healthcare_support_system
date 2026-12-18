@@ -81,25 +81,32 @@ void main() {
     expect(bookingDate(vm.dates.last), '2026-12-14');
     expect(vm.dates.length, 14);
   });
-  test('Requested doctor uses actual specialty and API surcharge rather than hardcoded seed prices', () async {
-    final fake = FakeApi();
-    BookingApiFixture(fake);
-    addTearDown(fake.api.close);
-    final vm = await ready(fake);
-    addTearDown(vm.dispose);
-    await vm.selectMode(BookingMode.doctor);
-    expect(vm.slots, isEmpty);
-    expect(vm.slotsLoading, isFalse);
-    await vm.selectDoctor(vm.doctors.single);
-    final query = fake.adapter.requests
-        .lastWhere((r) => r.path.endsWith('/bookable-slots'))
-        .queryParameters;
-    expect(query['requestedDoctorId'], bookingDoctorId);
-    expect(query.containsKey('requestedRankCode'), isFalse);
-    expect(vm.quote?.surcharge, 123000);
-    expect(vm.quote?.total, 373000);
-    expect(vm.slots.single.clinicStart.hour, 9);
-  });
+  test(
+    'Requested doctor uses actual specialty and the same fee schedule as web',
+    () async {
+      final fake = FakeApi();
+      BookingApiFixture(fake);
+      addTearDown(fake.api.close);
+      final vm = await ready(fake);
+      addTearDown(vm.dispose);
+      await vm.selectMode(BookingMode.doctor);
+      expect(vm.slots, isEmpty);
+      expect(vm.slotsLoading, isFalse);
+      await vm.selectDoctor(vm.doctors.single);
+      final query = fake.adapter.requests
+          .lastWhere((r) => r.path.endsWith('/bookable-slots'))
+          .queryParameters;
+      expect(query['requestedDoctorId'], bookingDoctorId);
+      expect(query.containsKey('requestedRankCode'), isFalse);
+      expect(vm.quote?.surcharge, 150000);
+      expect(vm.quote?.total, 400000);
+      expect(
+        fake.adapter.requests.where((r) => r.path.endsWith('/estimate')),
+        isEmpty,
+      );
+      expect(vm.slots.single.clinicStart.hour, 9);
+    },
+  );
   test('Only explicit confirmation creates a hold then an ONLINE appointment with JWT ownership', () async {
     final fake = FakeApi();
     final fixture = BookingApiFixture(fake);
@@ -316,16 +323,17 @@ void main() {
     expect(vm.slotsLoading, isFalse);
   });
   test(
-    'A missing server quote blocks booking instead of using a hardcoded price',
+    'A missing catalog price blocks confirmation rather than inventing a total',
     () async {
       final fake = FakeApi();
       final fixture = BookingApiFixture(fake);
       addTearDown(fake.api.close);
       final vm = await ready(fake);
       addTearDown(vm.dispose);
-      fake.overrides['/api/catalog/services/$bookingServiceId/estimate'] = (
-        _,
-      ) => reply({}, 503);
+      vm.selectService(
+        BookingService.fromJson({...bookingServiceBody(), 'prices': []}),
+      );
+      await vm.next();
       await vm.selectSlot(vm.slots.first);
       await vm.next();
       expect(vm.step, 2);
@@ -383,12 +391,12 @@ void main() {
       await tapBooking(tester, 'Service 7');
       await tester.tap(find.text('Lịch của tôi'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đặt lịch khám'));
+      await tester.tap(find.text('Tiếp tục đặt lịch'));
       await tester.pumpAndSettle();
       expect(find.text('Service 7'), findsOneWidget);
       final button = find.widgetWithText(
         ElevatedButton,
-        'Tiếp tục: Bác sĩ & thời gian',
+        'Chọn bác sĩ và thời gian',
       );
       expect(tester.widget<ElevatedButton>(button).onPressed, isNotNull);
       expect(button.hitTestable(), findsOneWidget);
@@ -418,13 +426,37 @@ void main() {
       await tester.tap(find.text('Đặt lịch khám'));
       await tester.pumpAndSettle();
       await tapBooking(tester, 'Khám thai định kỳ');
-      await tapBooking(tester, 'Tiếp tục: Bác sĩ & thời gian');
+      await tapBooking(tester, 'Chọn bác sĩ và thời gian');
       await tapBooking(tester, '09:00 – 09:30');
-      await tapBooking(tester, 'Tiếp tục: Thông tin & xác nhận');
+      await tapBooking(tester, 'Kiểm tra thông tin');
       expect(fixture.mutations, isEmpty);
       await tapBooking(tester, 'Xác nhận đặt lịch khám');
       expect(find.text('Đặt lịch thành công'), findsOneWidget);
       expect(find.text('APTM-BOOKING-TEST'), findsOneWidget);
+      final store = tester
+          .widget<BookingScreen>(find.byType(BookingScreen))
+          .store;
+      final changed = {
+        ...fixture.appointment,
+        'startAt': '2027-06-18T03:30:00.000Z',
+        'endAt': '2027-06-18T04:00:00.000Z',
+      };
+      fake.overrides['/api/appointment/appointments/$bookedAppointmentId'] = (
+        _,
+      ) => reply(changed);
+      store.liveUpdates.invalidate();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Lịch hẹn đã thay đổi'), findsOneWidget);
+      await tapBooking(tester, 'Xem chi tiết lịch hẹn');
+      changed['status'] = 'CANCELLED';
+      changed['cancellationReason'] = 'Đã hủy tại quầy';
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Đặt lịch thành công'), findsNothing);
+      expect(find.text('Đã hủy'), findsWidgets);
+      expect(find.text('Đã hủy tại quầy'), findsOneWidget);
+      expect(find.text('Chi phí dự kiến'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },

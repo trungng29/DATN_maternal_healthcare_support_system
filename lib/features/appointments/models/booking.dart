@@ -37,14 +37,17 @@ class BookingService {
   final int? baseAmount;
   final bool pretermPredictionEnabled;
   static int? _price(Map<String, dynamic> json) {
-    final prices = json['prices'] as List? ?? [];
-    for (final price in prices) {
-      final item = jsonObject(price);
-      if (item['status'] == 'ACTIVE') {
-        return (item['amountMinor'] as num).toInt();
-      }
-    }
-    return null;
+    final value =
+        json['price'] ?? bookingObject(json['basePrice'])['amountMinor'];
+    if (value is num && value >= 0) return value.toInt();
+    final prices = (json['prices'] as List? ?? []).map(jsonObject);
+    final amount = prices
+        .where(
+          (row) =>
+              row['status'] == 'ACTIVE' && (row['currency'] ?? 'VND') == 'VND',
+        )
+        .firstOrNull?['amountMinor'];
+    return amount is num && amount >= 0 ? amount.toInt() : null;
   }
 }
 
@@ -100,15 +103,32 @@ class BookingSlot {
 }
 
 class BookingQuote {
-  BookingQuote.fromJson(Map<String, dynamic> json)
-    : base = (jsonObject(json['basePrice'])['amountMinor'] as num).toInt(),
-      surcharge =
-          (bookingObject(json['doctorRankSurcharge'])['amountMinor'] as num?)
-              ?.toInt() ??
-          0,
-      total = (jsonObject(json['estimatedTotal'])['amountMinor'] as num)
-          .toInt(),
-      currency = jsonObject(json['estimatedTotal'])['currency'] as String;
+  const BookingQuote(this.base, this.surcharge)
+    : total = base + surcharge,
+      currency = 'VND';
+
+  // Keep in sync with PatientBookingPage.tsx on the web. Only an estimate:
+  // holds and appointments are priced by the server, never by this client.
+  static const rankFees = {
+    'BASIC': 0,
+    'SPECIALIST_I': 100000,
+    'SPECIALIST_II': 200000,
+    'MASTER': 150000,
+    'ASSOC_PROFESSOR': 350000,
+    'PROFESSOR': 500000,
+    'EXPERT': 400000,
+    'HEAD_DOCTOR': 250000,
+  };
+  static BookingQuote? forSelection(
+    BookingService service,
+    BookingMode mode,
+    BookingDoctor? doctor,
+  ) {
+    final base = service.baseAmount;
+    final fee = mode == BookingMode.rank ? 0 : rankFees[doctor?.rank];
+    return base == null || fee == null ? null : BookingQuote(base, fee);
+  }
+
   final int base;
   final int surcharge;
   final int total;

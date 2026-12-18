@@ -1,175 +1,306 @@
 import 'package:flutter/material.dart';
-import 'package:maternal_health_care/app_data.dart';
-import 'package:maternal_health_care/design.dart';
 
-import 'package:maternal_health_care/features/appointments/widgets/appointment_tile.dart';
-
-import 'booking_screen.dart';
+import '../../../app_data.dart';
+import '../../../design.dart';
+import '../widgets/appointment_tile.dart';
 import 'appointment_calendar_screen.dart';
 
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({
     super.key,
     required this.store,
+    required this.active,
     required this.onAppointment,
     required this.onNotifications,
-    this.active = true,
+    required this.onBook,
+    required this.hasDraft,
   });
   final AppStore store;
+  final bool active, hasDraft;
+  final VoidCallback onNotifications, onBook;
   final ValueChanged<Appointment> onAppointment;
-  final VoidCallback onNotifications;
-  final bool active;
   @override
   State<AppointmentsScreen> createState() => _AppointmentsScreenState();
 }
 
-class _AppointmentsScreenState extends State<AppointmentsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController controller;
-  int section = 0;
-  bool bookingVisited = false;
-  bool timetable = false;
-  bool calendarVisited = false;
+class _AppointmentsScreenState extends State<AppointmentsScreen> {
+  bool week = false, visited = false;
   @override
-  void initState() {
-    super.initState();
-    controller = TabController(length: 2, vsync: this);
-  }
-
-  void select(int value) {
-    setState(() {
-      section = value;
-      if (value == 1) bookingVisited = true;
-    });
-    if (controller.index != value) controller.animateTo(value);
-  }
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: PageHeading(
-          'Lịch khám',
-          subtitle: 'Theo dõi lịch hẹn và đặt lịch khám',
-          actions: [
-            IconAction(
-              Icons.notifications_none,
-              label: 'Mở thông báo',
-              onPressed: widget.onNotifications,
-              badge: widget.store.notificationsVm.unreadCount,
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    final current = store.appointmentStatus;
+    return Column(
+      children: [
+        _Header(
+          onBook: widget.onBook,
+          hasDraft: widget.hasDraft,
+          onNotifications: widget.onNotifications,
+          unread: store.notificationsVm.unreadCount,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.blueSoft,
+              borderRadius: BorderRadius.circular(16),
             ),
-          ],
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  _mode(false, Icons.format_list_bulleted_rounded, 'Danh sách'),
+                  _mode(true, Icons.calendar_view_week_outlined, 'Lịch tuần'),
+                ],
+              ),
+            ),
+          ),
+        ),
+        _StatusFilter(store: store, week: week),
+        Expanded(
+          child: IndexedStack(
+            index: week ? 1 : 0,
+            children: [
+              _AppointmentsList(
+                store: store,
+                onAppointment: widget.onAppointment,
+              ),
+              if (visited)
+                AppointmentCalendarScreen(
+                  store: store,
+                  status: current,
+                  active: widget.active && week,
+                  onAppointment: widget.onAppointment,
+                )
+              else
+                const SizedBox.shrink(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mode(bool isWeek, IconData icon, String label) {
+    final selected = week == isWeek;
+    final color = selected ? AppColors.surface : AppColors.brandSlate;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          borderRadius: BorderRadius.circular(13),
+          color: selected ? AppColors.blue : AppColors.blueSoft,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(13),
+            onTap: () {
+              if (selected) return;
+              setState(() {
+                week = isWeek;
+                visited = true;
+              });
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 18, color: color),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: AppText.label.copyWith(color: color),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
-      TabBar(
-        controller: controller,
-        onTap: select,
-        labelColor: AppColors.blue,
-        unselectedLabelColor: AppColors.muted,
-        indicatorColor: AppColors.blue,
-        tabs: const [
-          Tab(text: 'Lịch của tôi'),
-          Tab(text: 'Đặt lịch khám'),
-        ],
-      ),
-      Expanded(
-        child: IndexedStack(
-          index: section,
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.onBook,
+    required this.hasDraft,
+    required this.onNotifications,
+    required this.unread,
+  });
+  final VoidCallback onBook, onNotifications;
+  final bool hasDraft;
+  final int unread;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    child: LayoutBuilder(
+      builder: (context, size) {
+        final label = hasDraft ? 'Tiếp tục đặt lịch' : 'Đặt lịch khám';
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final compact = size.maxWidth < (hasDraft ? 280 : 255) * scale + 68;
+        return Column(
           children: [
-            Column(
+            Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(
-                          value: false,
-                          icon: Icon(Icons.view_list_outlined),
-                          label: Text('Danh sách'),
-                        ),
-                        ButtonSegment(
-                          value: true,
-                          icon: Icon(Icons.calendar_view_week_outlined),
-                          label: Text('Thời khóa biểu'),
-                        ),
-                      ],
-                      selected: {timetable},
-                      showSelectedIcon: false,
-                      style: ButtonStyle(
-                        textStyle: const WidgetStatePropertyAll(
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                        foregroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? AppColors.blue
-                              : AppColors.muted,
-                        ),
-                        backgroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? AppColors.blueSoft
-                              : AppColors.surface,
-                        ),
-                        padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        ),
+                const Expanded(
+                  child: Text('Lịch khám', style: AppText.pageTitle),
+                ),
+                if (!compact) ...[
+                  FilledButton.icon(
+                    onPressed: onBook,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.blue,
+                      foregroundColor: AppColors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      onSelectionChanged: (value) => setState(() {
-                        timetable = value.single;
-                        if (timetable) calendarVisited = true;
-                      }),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: const Size(0, 44),
+                    ),
+                    icon: Icon(
+                      hasDraft
+                          ? Icons.edit_calendar_outlined
+                          : Icons.add_rounded,
+                      size: 19,
+                    ),
+                    label: Text(
+                      label,
+                      style: AppText.label.copyWith(color: AppColors.surface),
                     ),
                   ),
-                ),
-                _AppointmentFilters(store: widget.store),
-                Expanded(
-                  child: IndexedStack(
-                    index: timetable ? 1 : 0,
-                    children: [
-                      _AppointmentsList(
-                        store: widget.store,
-                        onAppointment: widget.onAppointment,
-                      ),
-                      if (calendarVisited)
-                        AppointmentCalendarScreen(
-                          store: widget.store,
-                          status: widget.store.appointmentStatus,
-                          active: widget.active && section == 0 && timetable,
-                          onAppointment: widget.onAppointment,
-                        )
-                      else
-                        const SizedBox.shrink(),
-                    ],
-                  ),
+                  const SizedBox(width: 10),
+                ],
+                IconAction(
+                  Icons.notifications_none,
+                  label: 'Mở thông báo',
+                  onPressed: onNotifications,
+                  badge: unread,
                 ),
               ],
             ),
-            if (bookingVisited)
-              BookingScreen(
-                store: widget.store,
-                active: widget.active && section == 1,
-                onAppointment: widget.onAppointment,
-                onHistory: () {
-                  select(0);
-                  widget.store.loadAppointments();
-                  widget.store.loadUpcoming();
-                },
-              )
-            else
-              const SizedBox.shrink(),
+            if (compact) ...[
+              const SizedBox(height: 12),
+              AppButton(
+                label,
+                icon: hasDraft
+                    ? Icons.edit_calendar_outlined
+                    : Icons.add_rounded,
+                onPressed: onBook,
+              ),
+            ],
           ],
-        ),
-      ),
-    ],
+        );
+      },
+    ),
   );
+}
+
+class _StatusFilter extends StatelessWidget {
+  const _StatusFilter({required this.store, required this.week});
+  final AppStore store;
+  final bool week;
+  @override
+  Widget build(BuildContext context) {
+    final current = store.appointmentStatus;
+    final count = store.appointments.length;
+    final label = week
+        ? 'Trạng thái'
+        : store.appointmentsLoading ||
+              (count == 0 && store.appointmentsError != null)
+        ? 'Lịch hẹn'
+        : '$count${store.appointmentCursor == null ? '' : '+'} lịch hẹn';
+    final choices = <String, String>{
+      'all': 'Tất cả',
+      for (final s in AppointmentStatus.values)
+        if (s != AppointmentStatus.unknown) s.apiValue: s.label,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(17, 11, 16, 9),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: AppText.section)),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: PopupMenuButton<String>(
+                tooltip: 'Lọc trạng thái',
+                initialValue: current ?? 'all',
+                position: PopupMenuPosition.under,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                color: AppColors.surface,
+                onSelected: (value) => store.selectAppointmentStatus(
+                  value == 'all' ? null : value,
+                ),
+                itemBuilder: (_) => [
+                  for (final entry in choices.entries)
+                    PopupMenuItem(
+                      value: entry.key,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(entry.value, style: AppText.body),
+                          ),
+                          if ((current ?? 'all') == entry.key)
+                            const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.blue,
+                              size: 19,
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Panel(
+                    radius: 13,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.tune_rounded,
+                          size: 17,
+                          color: AppColors.blue,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            choices[current ?? 'all'] ?? 'Tất cả',
+                            style: AppText.label,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Icon(
+                          Icons.expand_more_rounded,
+                          size: 18,
+                          color: AppColors.brandSlate,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AppointmentsList extends StatelessWidget {
@@ -177,108 +308,105 @@ class _AppointmentsList extends StatelessWidget {
   final AppStore store;
   final ValueChanged<Appointment> onAppointment;
   @override
-  Widget build(BuildContext context) => AppRefreshIndicator(
-    onRefresh: () async {
-      await Future.wait([store.loadAppointments(), store.loadUpcoming()]);
-    },
-    child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
-      children: [
-        const SizedBox(height: 16),
-        if (store.appointmentsLoading)
-          const SkeletonList()
-        else ...[
-          for (final item in store.appointments)
-            AppointmentTile(item, onTap: () => onAppointment(item)),
-          if (store.appointmentsError != null)
-            ErrorCard(
-              store.appointmentsError!,
-              onRetry: () => store.loadAppointments(
-                more:
-                    store.appointments.isNotEmpty &&
-                    store.appointmentCursor != null,
+  Widget build(BuildContext context) {
+    final groups = _groups(store.appointments).toList();
+    return AppRefreshIndicator(
+      onRefresh: () async {
+        await Future.wait([
+          store.loadAppointments(),
+          store.loadUpcoming(),
+          store.refreshQueue(),
+        ]);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+        children: [
+          if (store.appointmentsLoading)
+            const SkeletonList()
+          else ...[
+            for (final group in groups) ...[
+              if (groups.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(group.$1, style: AppText.section),
+                ),
+              for (final item in group.$2)
+                ListenableBuilder(
+                  listenable: store.queueVm,
+                  builder: (context, _) => AppointmentTile(
+                    item,
+                    journey: store.queueError == null ? store.queue : null,
+                    onTap: () => onAppointment(item),
+                  ),
+                ),
+            ],
+            if (store.appointmentsError != null)
+              ErrorCard(
+                store.appointmentsError!,
+                onRetry: () => store.loadAppointments(
+                  more:
+                      store.appointments.isNotEmpty &&
+                      store.appointmentCursor != null,
+                ),
+              )
+            else if (store.appointments.isEmpty)
+              const EmptyMessage(
+                'Chưa có lịch khám',
+                'Không có lịch khám thuộc trạng thái đã chọn.',
+                icon: Icons.calendar_month_outlined,
               ),
-            )
-          else if (store.appointments.isEmpty)
-            const EmptyMessage(
-              'Chưa có lịch khám',
-              'Không có lịch khám thuộc trạng thái đã chọn.',
-              icon: Icons.calendar_month_outlined,
-            ),
-          if (store.appointmentCursor != null &&
-              store.appointmentsError == null) ...[
-            const SizedBox(height: 12),
-            AppButton(
-              'Xem thêm',
-              secondary: true,
-              loading: store.loadingMore,
-              onPressed: () => store.loadAppointments(more: true),
-            ),
+            if (store.appointmentCursor != null &&
+                store.appointmentsError == null) ...[
+              const SizedBox(height: 12),
+              AppButton(
+                'Xem thêm',
+                secondary: true,
+                loading: store.loadingMore,
+                onPressed: () => store.loadAppointments(more: true),
+              ),
+            ],
           ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-class _AppointmentFilters extends StatelessWidget {
-  const _AppointmentFilters({required this.store});
-  final AppStore store;
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 18),
-    child: Row(
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: _AppointmentFilterChip(
-            label: 'Tất cả',
-            selected: store.appointmentStatus == null,
-            onSelected: () => store.selectAppointmentStatus(null),
-          ),
-        ),
-        for (final status in AppointmentStatus.values.where(
-          (value) => value != AppointmentStatus.unknown,
-        ))
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _AppointmentFilterChip(
-              label: status.label,
-              selected: store.appointmentStatus == status.apiValue,
-              onSelected: () => store.selectAppointmentStatus(status.apiValue),
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _AppointmentFilterChip extends StatelessWidget {
-  const _AppointmentFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) => ChoiceChip(
-    label: Text(label),
-    selected: selected,
-    onSelected: (_) => onSelected(),
-    selectedColor: AppColors.blue,
-    backgroundColor: AppColors.blueSoft,
-    checkmarkColor: Colors.white,
-    labelStyle: TextStyle(
-      color: selected ? Colors.white : AppColors.blue,
-      fontWeight: FontWeight.w600,
-    ),
-    side: BorderSide(
-      color: selected ? AppColors.blue : AppColors.blue.withValues(alpha: .25),
-    ),
-  );
+Iterable<(String, List<Appointment>)> _groups(List<Appointment> items) sync* {
+  final groups = <String, List<Appointment>>{
+    'Đang khám và chờ khám': [],
+    'Hôm nay': [],
+    'Sắp tới': [],
+    'Đã khám': [],
+    'Đã hủy': [],
+    'Vắng mặt': [],
+    'Lịch khác': [],
+  };
+  for (final a in items) {
+    final key = switch (a.status) {
+      AppointmentStatus.checkedIn ||
+      AppointmentStatus.inClinicalCare => 'Đang khám và chờ khám',
+      AppointmentStatus.booked || AppointmentStatus.reassignmentRequired =>
+        isClinicToday(a.startAt)
+            ? 'Hôm nay'
+            : a.startAt.isBefore(DateTime.now())
+            ? 'Lịch khác'
+            : 'Sắp tới',
+      AppointmentStatus.completed => 'Đã khám',
+      AppointmentStatus.cancelled => 'Đã hủy',
+      AppointmentStatus.noShow => 'Vắng mặt',
+      _ => 'Lịch khác',
+    };
+    groups[key]!.add(a);
+  }
+  for (final e in groups.entries) {
+    if (e.value.isEmpty) continue;
+    e.value.sort(
+      (a, b) => e.key == 'Sắp tới' || e.key == 'Hôm nay'
+          ? a.startAt.compareTo(b.startAt)
+          : b.startAt.compareTo(a.startAt),
+    );
+    yield (e.key, e.value);
+  }
 }

@@ -62,6 +62,27 @@ class AuthRepository {
     );
   }
 
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    await api.request(
+      'POST',
+      '/auth/change-password',
+      retryUnauthorized: false,
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
+  }
+
+  Future<void> resetPassword(String token, String newPassword) async {
+    await api.request(
+      'POST',
+      '/auth/reset-password',
+      authenticated: false,
+      data: {'token': token, 'newPassword': newPassword},
+    );
+  }
+
   Future<void> forgotPassword(String email) async {
     await api.request(
       'POST',

@@ -10,6 +10,8 @@ class AppColors {
   static const muted = WebsiteColors.muted;
   static const border = WebsiteColors.border;
   static const blue = WebsiteColors.deep;
+  static const brandAmber = Color(0xFFE67E22);
+  static const brandSlate = Color(0xFF475569);
   static const accent = WebsiteColors.accent;
   static const blueSoft = WebsiteColors.accentSoft;
   static const green = WebsiteColors.success;
@@ -98,6 +100,7 @@ ThemeData buildTheme() {
       backgroundColor: AppColors.bg,
       foregroundColor: AppColors.ink,
       centerTitle: false,
+      titleTextStyle: AppText.section,
       elevation: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -150,17 +153,17 @@ class AppText {
     color: AppColors.ink,
   );
   static const body = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     height: 1.55,
     color: AppColors.ink,
   );
   static const small = TextStyle(
-    fontSize: 11,
+    fontSize: 13,
     height: 1.45,
     color: AppColors.muted,
   );
   static const label = TextStyle(
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: FontWeight.w700,
     color: AppColors.ink,
   );

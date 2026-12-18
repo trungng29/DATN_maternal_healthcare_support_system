@@ -10,11 +10,16 @@ class QueueViewModel extends ViewModel {
   bool loaded = false;
   String? error;
   DateTime? updatedAt;
-  bool _refreshing = false;
-  Future<void> refresh({bool background = false}) async {
-    if (_refreshing) return;
+  Future<void>? _pending;
+  Future<void> refresh({bool background = false}) {
     final captured = revision;
-    _refreshing = true;
+    return _pending ??= _fetch(background).whenComplete(() {
+      if (current(captured)) _pending = null;
+    });
+  }
+
+  Future<void> _fetch(bool background) async {
+    final captured = revision;
     loading = !background || !loaded;
     if (!background) {
       error = null;
@@ -32,7 +37,6 @@ class QueueViewModel extends ViewModel {
     } finally {
       if (current(captured)) {
         loading = false;
-        _refreshing = false;
         emit();
       }
     }
@@ -46,7 +50,7 @@ class QueueViewModel extends ViewModel {
     loaded = false;
     error = null;
     updatedAt = null;
-    _refreshing = false;
+    _pending = null;
     emit();
   }
 }

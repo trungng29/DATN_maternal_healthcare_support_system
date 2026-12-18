@@ -12,10 +12,12 @@ class InvoiceDetailScreen extends StatefulWidget {
     super.key,
     required this.vm,
     this.onHome,
+    this.onVisit,
     this.updates,
   });
   final InvoiceDetailViewModel vm;
   final VoidCallback? onHome;
+  final ValueChanged<String>? onVisit;
   final Listenable? updates;
   @override
   State<InvoiceDetailScreen> createState() => _InvoiceDetailScreenState();
@@ -73,10 +75,12 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(item.description, style: AppText.small),
-                    Text(
-                      'Lịch khám liên quan: ${item.appointmentId ?? '—'}',
-                      style: AppText.small,
-                    ),
+                    if (item.appointmentId != null && widget.onVisit != null)
+                      TextButton.icon(
+                        onPressed: () => widget.onVisit!(item.appointmentId!),
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: const Text('Xem lịch khám liên quan'),
+                      ),
                   ],
                 ),
               ),
@@ -89,7 +93,9 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                     const SizedBox(height: 8),
                     for (final line in item.lines)
                       InfoPair(
-                        '${line.description} × ${line.quantity}',
+                        line.quantity == 1
+                            ? line.displayName
+                            : '${line.displayName} × ${line.quantity}',
                         formatMoney(line.amount),
                       ),
                     const Divider(height: 14, color: AppColors.border),
@@ -100,49 +106,60 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                 ),
               ),
               const SizedBox(height: 13),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Thông tin thanh toán',
-                      style: AppText.cardTitle,
-                    ),
-                    InfoPair(
-                      'Hạn thanh toán',
-                      item.dueAt == null ? '—' : formatDate(item.dueAt!),
-                    ),
-                    InfoPair('Phương thức', item.paymentMethod ?? '—'),
-                    InfoPair('Mã giao dịch', item.transactionCode ?? '—'),
-                    if (item.paidAt != null)
-                      InfoPair(
-                        'Đã thanh toán',
-                        '${formatDate(item.paidAt!)} · ${formatTime(item.paidAt!)}',
+              if (item.paymentMethod != null ||
+                  item.paidAt != null ||
+                  item.transactionCode != null ||
+                  (item.dueAt != null && item.canPreviewPayment))
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Thông tin thanh toán',
+                        style: AppText.cardTitle,
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              AppButton(
-                'Thanh toán ngay',
-                onPressed: item.canPreviewPayment
-                    ? () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => PaymentScreen(
-                            invoice: presentation,
-                            onHome: widget.onHome,
-                          ),
+                      if (item.dueAt != null && item.canPreviewPayment)
+                        InfoPair('Hạn thanh toán', formatDate(item.dueAt!)),
+                      if (item.paymentMethod != null)
+                        InfoPair('Phương thức', switch (item.paymentMethod) {
+                          'CASH' => 'Tiền mặt',
+                          'BANK_TRANSFER' => 'Chuyển khoản',
+                          'CARD' => 'Thẻ',
+                          _ => 'Phương thức khác',
+                        }),
+                      if (item.transactionCode?.isNotEmpty == true)
+                        InfoPair('Mã giao dịch', item.transactionCode!),
+                      if (item.paidAt != null)
+                        InfoPair(
+                          'Đã thanh toán',
+                          '${formatDate(item.paidAt!)} · ${formatTime(item.paidAt!)}',
                         ),
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Thanh toán trực tuyến đang được hoàn thiện. Bạn có thể mở bản xem trước phương thức.',
-                textAlign: TextAlign.center,
-                style: AppText.small,
-              ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 18),
+              if (item.canPreviewPayment) ...[
+                AppButton(
+                  'Xem phương thức thanh toán',
+                  onPressed: item.canPreviewPayment
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => PaymentScreen(
+                              invoice: presentation,
+                              onHome: widget.onHome,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Bản xem trước. Vui lòng thanh toán tại quầy.',
+                  textAlign: TextAlign.center,
+                  style: AppText.small,
+                ),
+              ],
             ],
           ],
         ),

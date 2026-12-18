@@ -54,7 +54,11 @@ class _AppointmentActionPlaceholderScreenState
       Panel(
         child: Column(
           children: [
-            InfoPair('Lịch khám', widget.appointment.code),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(widget.appointment.code, style: AppText.cardTitle),
+            ),
+            const Divider(height: 24),
             InfoPair('Dịch vụ', widget.appointment.service),
             InfoPair(
               'Thời gian hiện tại',

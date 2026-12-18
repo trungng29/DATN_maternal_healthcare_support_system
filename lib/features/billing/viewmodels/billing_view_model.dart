@@ -3,7 +3,13 @@ import '../models/invoice.dart';
 import '../repositories/billing_repository.dart';
 
 class BillingViewModel extends ViewModel {
-  BillingViewModel(this.repository);
+  BillingViewModel(this.repository, {this.appointmentId});
+  final String? appointmentId;
+  DateTime? _lastSummary;
+  void invalidateSummary() {
+    _lastSummary = null;
+  }
+
   final BillingRepository repository;
   List<Invoice> items = [];
   bool loading = false;
@@ -13,6 +19,7 @@ class BillingViewModel extends ViewModel {
   String? error;
   int _request = 0;
   Invoice? outstandingInvoice;
+  Map<String, Invoice> summaryById = const {};
   bool summaryLoading = false;
   String? summaryError;
   int? unpaidCount;
@@ -52,9 +59,17 @@ class BillingViewModel extends ViewModel {
       var next = previous;
       var pages = 0;
       do {
-        final result = await repository.list(status: status, cursor: next);
+        final result = await repository.list(
+          status: status,
+          cursor: next,
+          appointmentId: appointmentId,
+        );
         if (!current(captured) || request != _request) return;
-        collected.addAll(result.items);
+        collected.addAll(
+          result.items.where(
+            (i) => appointmentId == null || i.appointmentId == appointmentId,
+          ),
+        );
         next = result.nextCursor;
         pages++;
         if (next != null && !seen.add(next)) {
@@ -84,7 +99,12 @@ class BillingViewModel extends ViewModel {
 
   /// The API has no summary endpoint. Traverse every page before showing totals.
   Future<void> loadSummary({bool background = false}) async {
-    if (_summaryRefreshing) return;
+    if (_summaryRefreshing || appointmentId != null) return;
+    if (background &&
+        _lastSummary != null &&
+        DateTime.now().difference(_lastSummary!) < const Duration(minutes: 2)) {
+      return;
+    }
     final captured = revision;
     final request = ++_summaryRequest;
     _summaryRefreshing = true;
@@ -111,6 +131,8 @@ class BillingViewModel extends ViewModel {
       final unpaid = invoices.values
           .where((invoice) => invoice.canPreviewPayment)
           .toList();
+      _lastSummary = DateTime.now();
+      summaryById = invoices;
       unpaidCount = unpaid.length;
       outstandingTotal = unpaid.fold(
         0,
@@ -132,6 +154,7 @@ class BillingViewModel extends ViewModel {
   @override
   void reset() {
     super.reset();
+    _lastSummary = null;
     items = [];
     loading = false;
     loadingMore = false;
@@ -139,6 +162,7 @@ class BillingViewModel extends ViewModel {
     cursor = null;
     error = null;
     outstandingInvoice = null;
+    summaryById = const {};
     summaryLoading = false;
     summaryError = null;
     unpaidCount = null;

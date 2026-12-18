@@ -43,7 +43,11 @@ $utf8 = [System.Text.UTF8Encoding]::new($false)
 [System.IO.File]::WriteAllText((Join-Path $mobileRoot 'lib/app/theme/website_colors.dart'), ($lines -join "`n") + "`n", $utf8)
 $destination = Join-Path $mobileRoot 'assets/brand'
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
-$assets = [ordered]@{ 'logo-symbol-clean.png' = 'logo-symbol.png'; 'logo-full-clean.png' = 'logo-full.png' }
+$assets = [ordered]@{
+    'logo-symbol-clean.png' = 'logo-symbol.png'
+    'logo-symbol-ui.png' = 'logo-symbol-ui.png'
+    'logo-full-clean.png' = 'logo-full.png'
+}
 $hashes = [ordered]@{}
 foreach ($asset in $assets.GetEnumerator()) {
     Copy-Item -LiteralPath (Join-Path $brandPath $asset.Key) -Destination (Join-Path $destination $asset.Value)

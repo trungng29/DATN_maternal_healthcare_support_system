@@ -76,6 +76,144 @@ class _AppointmentCalendarScreenState extends State<AppointmentCalendarScreen> {
     _scrollToDay();
   }
 
+  Widget _weekPicker(List<DateTime> days, DateTime today) {
+    final first = days.first, last = days.last;
+    final range = first.month == last.month
+        ? '${first.day} – ${last.day} tháng ${last.month}, ${last.year}'
+        : '${formatDate(first)} – ${formatDate(last)}';
+    final counts = <DateTime, int>{};
+    for (final item in vm.items) {
+      counts.update(hospitalDay(item.startAt), (n) => n + 1, ifAbsent: () => 1);
+    }
+    return Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Tuần trước',
+                icon: const Icon(
+                  Icons.chevron_left_rounded,
+                  color: AppColors.blue,
+                ),
+                onPressed: () =>
+                    showDay(first.subtract(const Duration(days: 7))),
+              ),
+              Expanded(
+                child: Text(
+                  range,
+                  textAlign: TextAlign.center,
+                  style: AppText.cardTitle,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tuần sau',
+                icon: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.blue,
+                ),
+                onPressed: () => showDay(first.add(const Duration(days: 7))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (final day in days)
+                Expanded(child: _day(day, today, counts[day] ?? 0)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(
+            height: 1,
+            color: AppColors.border,
+            indent: 6,
+            endIndent: 6,
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                onPressed: () => showDay(today),
+                icon: const Icon(Icons.today_outlined, size: 17),
+                label: const Text('Hôm nay'),
+              ),
+              if (widget.store.nextAppointment case final Appointment next)
+                TextButton.icon(
+                  onPressed: () => showDay(hospitalDay(next.startAt)),
+                  icon: const Icon(Icons.event_available_outlined, size: 17),
+                  label: const Text('Lịch gần nhất'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _day(DateTime day, DateTime today, int count) {
+    final selected = selectedDay == day;
+    final isToday = day == today;
+    return Semantics(
+      label: '${formatDate(day)}, $count lịch khám',
+      selected: selected,
+      button: true,
+      excludeSemantics: true,
+      onTap: () => showDay(day),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Material(
+          color: selected
+              ? AppColors.blue
+              : isToday || count > 0
+              ? AppColors.blueSoft
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            key: ValueKey('calendar-day-${dateOnly(day)}'),
+            borderRadius: BorderRadius.circular(13),
+            onTap: () => showDay(day),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _dayLabels[day.weekday - 1],
+                      style: AppText.small.copyWith(
+                        fontSize: 12,
+                        color: selected
+                            ? AppColors.surface
+                            : AppColors.brandSlate,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${day.day}',
+                      style: AppText.section.copyWith(
+                        color: selected
+                            ? AppColors.surface
+                            : isToday
+                            ? AppColors.blue
+                            : AppColors.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     vm.removeListener(_scrollToDay);
@@ -103,122 +241,10 @@ class _AppointmentCalendarScreenState extends State<AppointmentCalendarScreen> {
           child: ListView(
             controller: vertical,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Tuần trước',
-                    onPressed: () =>
-                        showDay(vm.week.subtract(const Duration(days: 7))),
-                    icon: const Icon(Icons.chevron_left, color: AppColors.blue),
-                  ),
-                  Expanded(
-                    child: Text(
-                      '${formatDate(days.first)} – ${formatDate(days.last)}',
-                      textAlign: TextAlign.center,
-                      style: AppText.label,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Tuần sau',
-                    onPressed: () =>
-                        showDay(vm.week.add(const Duration(days: 7))),
-                    icon: const Icon(
-                      Icons.chevron_right,
-                      color: AppColors.blue,
-                    ),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => showDay(today),
-                    icon: const Icon(Icons.today_outlined, size: 18),
-                    label: const Text('Hôm nay'),
-                  ),
-                  if (widget.store.nextAppointment case final Appointment next)
-                    TextButton.icon(
-                      onPressed: () => showDay(hospitalDay(next.startAt)),
-                      icon: const Icon(
-                        Icons.event_available_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('Lịch gần nhất'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (var index = 0; index < 7; index++)
-                    Expanded(
-                      child: Semantics(
-                        label:
-                            '${formatDate(days[index])}, ${vm.items.where((item) => hospitalDay(item.startAt) == days[index]).length} lịch khám',
-                        selected: selectedDay == days[index],
-                        button: true,
-                        child: InkWell(
-                          key: ValueKey(
-                            'calendar-day-${dateOnly(days[index])}',
-                          ),
-                          onTap: () => showDay(days[index]),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 1),
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            decoration: BoxDecoration(
-                              color: selectedDay == days[index]
-                                  ? AppColors.blue
-                                  : AppColors.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: days[index] == today
-                                    ? AppColors.blue
-                                    : AppColors.border,
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  _dayLabels[index],
-                                  style: AppText.small.copyWith(
-                                    color: selectedDay == days[index]
-                                        ? Colors.white
-                                        : AppColors.muted,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${days[index].day}',
-                                  style: AppText.cardTitle.copyWith(
-                                    color: selectedDay == days[index]
-                                        ? Colors.white
-                                        : AppColors.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  vm.loaded
-                                      ? '${vm.items.where((item) => hospitalDay(item.startAt) == days[index]).length}'
-                                      : '–',
-                                  style: AppText.small.copyWith(
-                                    color: selectedDay == days[index]
-                                        ? Colors.white
-                                        : AppColors.blue,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
+              _weekPicker(days, today),
+              const SizedBox(height: 14),
               if (vm.loading)
                 const SkeletonList(count: 2)
               else ...[
@@ -242,18 +268,16 @@ class _AppointmentCalendarScreenState extends State<AppointmentCalendarScreen> {
                     '${vm.items.length} lịch khám trong tuần · Giờ Việt Nam (UTC+7)',
                     style: AppText.small,
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Vuốt ngang xem các ngày · Chạm lịch để xem chi tiết',
-                    style: AppText.small,
-                  ),
-                  const SizedBox(height: 12),
-                  AppointmentWeekGrid(
-                    items: vm.items,
-                    days: days,
-                    today: today,
-                    horizontal: horizontal,
-                    onAppointment: widget.onAppointment,
+                  const SizedBox(height: 10),
+                  Panel(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 0, 0),
+                    child: AppointmentWeekGrid(
+                      items: vm.items,
+                      days: days,
+                      today: today,
+                      horizontal: horizontal,
+                      onAppointment: widget.onAppointment,
+                    ),
                   ),
                 ],
               ],

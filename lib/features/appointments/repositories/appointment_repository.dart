@@ -55,6 +55,7 @@ class AppointmentRepository {
     DateTime? from,
     DateTime? to,
     int limit = 20,
+    bool hydrate = true,
   }) async {
     final body = await api.request(
       'GET',
@@ -76,6 +77,7 @@ class AppointmentRepository {
         json['nextPageToken'] as String?,
       );
     });
+    if (!hydrate) return page;
     return AppointmentPage(
       await Future.wait(page.items.map(_hydrate)),
       page.nextCursor,
@@ -89,8 +91,33 @@ class AppointmentRepository {
     );
   }
 
+  Future<Appointment?> latestCompleted() async {
+    String? cursor;
+    Appointment? latest;
+    final seen = <String>{};
+    do {
+      final page = await list(
+        status: 'COMPLETED',
+        limit: 100,
+        cursor: cursor,
+        hydrate: false,
+      );
+      for (final item in page.items) {
+        if (item.status == AppointmentStatus.completed &&
+            (latest == null || item.startAt.isAfter(latest.startAt))) {
+          latest = item;
+        }
+      }
+      cursor = page.nextCursor;
+      if (cursor != null && !seen.add(cursor)) {
+        throw StateError('Repeated appointment cursor');
+      }
+    } while (cursor != null);
+    return latest == null ? null : await _hydrate(latest);
+  }
+
   Future<Appointment?> upcoming() async {
-    final now = DateTime.now();
+    final now = clinicMidnight(DateTime.now());
     final pages = await Future.wait([
       list(status: 'BOOKED', from: now, limit: 1),
       list(status: 'REASSIGNMENT_REQUIRED', from: now, limit: 1),

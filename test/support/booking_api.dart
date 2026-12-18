@@ -69,25 +69,6 @@ class BookingApiFixture {
     });
     fake.overrides['/api/doctors/$bookingDoctorId'] = (_) =>
         reply({'data': bookingDoctorBody()});
-    fake.overrides['/api/catalog/services/$bookingServiceId/estimate'] =
-        (request) {
-          final surcharge =
-              request.queryParameters['doctorRankCode'] == 'MASTER'
-              ? 123000
-              : 0;
-          return reply({
-            'data': {
-              'basePrice': {'amountMinor': 250000, 'currency': 'VND'},
-              'doctorRankSurcharge': surcharge == 0
-                  ? null
-                  : {'amountMinor': surcharge},
-              'estimatedTotal': {
-                'amountMinor': 250000 + surcharge,
-                'currency': 'VND',
-              },
-            },
-          });
-        };
     fake.overrides['/api/appointment/bookable-slots'] = (request) => reply({
       'items': [
         bookingSlotBody(
