@@ -1,3 +1,6 @@
+import '../../billing/models/invoice.dart';
+import '../../billing/repositories/billing_repository.dart';
+import '../../health/repositories/health_repository.dart';
 import '../../../core/viewmodels/view_model.dart';
 import '../models/appointment.dart';
 import '../repositories/appointment_repository.dart';
@@ -12,8 +15,13 @@ class AppointmentsViewModel extends ViewModel {
   bool loadingMore = false;
   String? error;
   Appointment? upcoming;
+  Appointment? latestVisit;
+  DateTime? _historyUpdated;
+  void invalidateHistory() => _historyUpdated = null;
   bool upcomingLoading = false;
   String? upcomingError;
+  String? historyError;
+  bool get historyLoaded => _historyUpdated != null;
   int _request = 0;
   int _upcomingRequest = 0;
   int _pages = 1;
@@ -88,19 +96,40 @@ class AppointmentsViewModel extends ViewModel {
     _upcomingRefreshing = true;
     upcomingLoading = !background;
     if (!background) {
-      upcomingError = null;
       emit();
     }
     try {
-      final result = await repository.upcoming();
-      if (current(captured) && request == _upcomingRequest) {
-        upcoming = result;
-        upcomingError = null;
+      final refreshHistory =
+          !background ||
+          _historyUpdated == null ||
+          DateTime.now().difference(_historyUpdated!) >=
+              const Duration(minutes: 2);
+      bool valid() => current(captured) && request == _upcomingRequest;
+      // Keep a confirmed appointment visible even if history is unavailable.
+      Future<void> loadNext() async {
+        try {
+          final result = await repository.upcoming();
+          if (!valid()) return;
+          upcoming = result;
+          upcomingError = null;
+        } catch (exception) {
+          if (valid()) upcomingError = errorMessage(exception);
+        }
       }
-    } catch (exception) {
-      if (current(captured) && request == _upcomingRequest) {
-        upcomingError = errorMessage(exception);
+
+      Future<void> loadHistory() async {
+        try {
+          final visit = await repository.latestCompleted();
+          if (!valid()) return;
+          latestVisit = visit;
+          _historyUpdated = DateTime.now();
+          historyError = null;
+        } catch (exception) {
+          if (valid()) historyError = errorMessage(exception);
+        }
       }
+
+      await Future.wait<void>([loadNext(), if (refreshHistory) loadHistory()]);
     } finally {
       if (current(captured) && request == _upcomingRequest) {
         upcomingLoading = false;
@@ -120,8 +149,11 @@ class AppointmentsViewModel extends ViewModel {
     loadingMore = false;
     error = null;
     upcoming = null;
+    latestVisit = null;
+    invalidateHistory();
     upcomingLoading = false;
     upcomingError = null;
+    historyError = null;
     _pages = 1;
     _refreshing = false;
     _upcomingRefreshing = false;
@@ -131,34 +163,125 @@ class AppointmentsViewModel extends ViewModel {
 }
 
 class AppointmentDetailViewModel extends ViewModel {
-  AppointmentDetailViewModel(this.repository, this.id);
+  AppointmentDetailViewModel({
+    required this.repository,
+    required this.health,
+    required this.billing,
+    required this.id,
+    required this.patientId,
+  });
   final AppointmentRepository repository;
-  final String id;
+  final HealthRepository health;
+  final BillingRepository billing;
+  final String id, patientId;
   Appointment? item;
-  bool loading = true;
-  String? error;
-  bool _refreshing = false;
+  VisitData? results;
+  List<Invoice> invoices = const [];
+  bool loading = true, resultsLoading = false, invoicesLoading = false;
+  String? error, resultsError, invoicesError;
+  DateTime? _lastResults;
+  bool _refreshing = false, _again = false;
+
   Future<void> load({bool background = false}) async {
-    if (background && _refreshing) return;
-    final captured = ++revision;
-    _refreshing = true;
-    if (!background) {
-      loading = true;
-      error = null;
-      emit();
+    if (_refreshing) {
+      if (!background) _again = true;
+      return;
     }
+    final captured = revision;
+    _refreshing = true;
+    loading = item == null;
+    if (!background) emit();
     try {
-      final result = await repository.detail(id);
-      if (current(captured)) {
-        item = result;
-        error = null;
+      final appointment = await repository.detail(id);
+      if (!current(captured)) return;
+      if (appointment.id != id ||
+          appointment.patientId != null && appointment.patientId != patientId) {
+        item = null;
+        results = null;
+        invoices = const [];
+        throw const FormatException('Appointment mismatch');
       }
-    } catch (exception) {
-      if (current(captured)) error = errorMessage(exception);
+      final changed =
+          item?.encounterId != appointment.encounterId ||
+          item?.status != appointment.status ||
+          item?.version != appointment.version;
+      if (item?.encounterId != appointment.encounterId) {
+        invoices = const [];
+        invoicesError = null;
+      }
+      if (item?.encounterId != appointment.encounterId ||
+          appointment.status != AppointmentStatus.completed) {
+        results = null;
+        resultsError = null;
+        _lastResults = null;
+      }
+      item = appointment;
+      error = null;
+      loading = false;
+      final refreshClinical =
+          appointment.status == AppointmentStatus.completed &&
+          (!background ||
+              changed ||
+              _lastResults == null ||
+              DateTime.now().difference(_lastResults!) >=
+                  const Duration(minutes: 2));
+      resultsLoading = refreshClinical && results == null;
+      invoicesLoading = invoices.isEmpty && (!background || changed);
+      emit();
+      await Future.wait([
+        _invoices(appointment, captured),
+        if (refreshClinical) _results(appointment, captured),
+      ]);
+    } catch (e) {
+      if (current(captured)) error = errorMessage(e);
     } finally {
       if (current(captured)) {
-        loading = false;
         _refreshing = false;
+        loading = false;
+        emit();
+        if (_again) {
+          _again = false;
+          await load();
+        }
+      }
+    }
+  }
+
+  Future<void> _results(Appointment visit, int captured) async {
+    try {
+      final value = await health.visit(visit, patientId);
+      if (!current(captured)) return;
+      results = value;
+      resultsError = null;
+      _lastResults = DateTime.now();
+    } catch (e) {
+      if (current(captured)) {
+        resultsError = healthError(e);
+        results = null;
+      }
+    } finally {
+      if (current(captured)) {
+        resultsLoading = false;
+        emit();
+      }
+    }
+  }
+
+  Future<void> _invoices(Appointment visit, int captured) async {
+    try {
+      final value = await billing.forVisit(
+        appointmentId: id,
+        patientId: patientId,
+        encounterId: visit.encounterId,
+      );
+      if (!current(captured)) return;
+      invoices = value;
+      invoicesError = null;
+    } catch (e) {
+      if (current(captured)) invoicesError = errorMessage(e);
+    } finally {
+      if (current(captured)) {
+        invoicesLoading = false;
         emit();
       }
     }

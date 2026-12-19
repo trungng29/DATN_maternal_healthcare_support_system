@@ -1,6 +1,20 @@
 # Tâm An Hospital · Ứng dụng bệnh nhân
 
-Ứng dụng Flutter cho Android và iOS, kết nối backend NestJS qua Kong Gateway. Bệnh nhân có thể quản lý hồ sơ, đặt và xem lịch khám, theo dõi lượt khám, xem hóa đơn và đọc thông báo.
+Ứng dụng Flutter cho bệnh nhân kết nối Kong Gateway. Bản Android mới nhất đã được kiểm tra trên máy ảo với phiên demo. Xem [nhật ký triển khai](./IMPLEMENTATION_LOG.md) để biết phạm vi kiểm thử.
+
+| Mục | Chức năng |
+| --- | --- |
+| Tổng quan | Đặt khám, xuất trình mã hẹn, theo dõi lượt khám, xem hồ sơ lần khám, giờ thuốc tiếp theo, cẩm nang và trợ lý Tâm An. |
+| Lịch khám | Danh sách, lọc trạng thái, lịch tuần, tiếp tục bản nháp, thông tin lịch hẹn, phiếu kết quả khám bệnh, tệp cận lâm sàng, đơn thuốc và hóa đơn theo lần khám. |
+| Cá nhân | Cập nhật hồ sơ, ảnh đại diện, liên hệ khẩn cấp, đổi mật khẩu và đăng xuất. |
+
+Mở một lịch hẹn để xem thông tin người khám, bác sĩ, phòng, các mốc tiếp nhận và từng hóa đơn gắn với lịch đó. Trong **Kết quả khám bệnh**, chạm tên phiếu hoặc dịch vụ để mở tài liệu. Chẩn đoán và chỉ số nằm trong phiếu khám. Kế hoạch chăm sóc và đơn thuốc hiển thị khi có dữ liệu. Thông báo thanh toán mở thẳng lịch hẹn liên quan.
+
+Giá tạm tính lấy từ danh mục và cộng phụ phí theo hạng bác sĩ như web. Khi web thay đổi phụ phí, cần cập nhật `BookingQuote.rankFees`. Máy chủ quyết định giá của lịch và hóa đơn. Bản nháp chỉ tồn tại trong phiên hiện tại.
+
+Trợ lý sử dụng phiên khách riêng, không tự đính kèm hồ sơ. Bản debug mặc định kết nối `http://10.0.2.2:8000` trên máy ảo Android và `http://localhost:8000` trên iOS Simulator. Có thể đặt `--dart-define=CHATBOT_BASE_URL=https://...` khi build. Bản phát hành yêu cầu HTTPS cho cả gateway và chatbot. Lịch dùng thuốc tính theo giờ Việt Nam. Trên Android, mở **Chi tiết lịch khám → Đơn thuốc → Đặt/Sửa lịch dùng thuốc**, bật **Nhắc thuốc trên thiết bị này**, cho phép thông báo và báo thức chính xác rồi lưu. Tùy chọn áp dụng cho mọi lịch thuốc của tài khoản trên máy này. Khi thiếu quyền báo thức chính xác, Android có thể báo muộn. Máy ở chế độ im lặng hoặc Không làm phiền có thể không phát âm thanh. App chỉ đặt 400 mốc gần nhất và bổ sung khi đồng bộ lại. Các mốc trùng giờ dùng chung một thông báo. Đăng xuất sẽ tắt nhắc trên máy, giữ lịch trên tài khoản. Trên iOS hiện chỉ có lịch trong ứng dụng.
+
+Khi ứng dụng đang mở, app nghe hai luồng SSE riêng cho lịch khám và hộp thư, tự kết nối lại và kiểm tra dự phòng mỗi 15 giây. Khi có số được gọi, nhấn thông báo trên cùng để mở tiến trình. Thông báo gọi số khi chạy nền cần cấu hình push riêng. Nhắc thuốc Android sử dụng lịch cục bộ, hoạt động độc lập với push.
 
 ## Phạm vi backend chưa hỗ trợ
 
@@ -78,9 +92,11 @@ test/           Kiểm thử Flutter
 5. **Chạy app.** Thay `emulator-5554` bằng ID từ `flutter devices` nếu khác.
 
    ```powershell
-   flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8080
+   flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8080 --dart-define=WEB_BASE_URL=http://10.0.2.2:3000
    ```
 
    `10.0.2.2` trỏ đến `localhost` của máy chạy Android Emulator. `API_BASE_URL` dùng URL gốc của gateway, gồm scheme, host và port. Chạy lại `flutter run` sau khi đổi URL. [Mạng của Android Emulator](https://developer.android.com/studio/run/emulator-networking-address)
+
+   Thẻ **Cẩm nang thai kỳ** mở đường dẫn công khai `/cam-nang-thai-ky` trong trình duyệt ngoài. Bản debug mặc định dùng cổng 3000 trên `10.0.2.2` ở Android hoặc `localhost` ở iOS Simulator. Khi phát hành, truyền `--dart-define=WEB_BASE_URL=https://<tên-miền-web>` với địa chỉ web thực tế, không kèm đường dẫn, tham số hay token. Nếu thiếu địa chỉ HTTPS hợp lệ, ứng dụng báo chưa cấu hình và không mở liên kết.
 
 App mở được màn hình đăng nhập khi backend chưa chạy. Chỉ cần cấu hình Firebase khi thử push qua FCM. [Hướng dẫn cấu hình push](docs/PUSH_NOTIFICATION_SETUP.md)

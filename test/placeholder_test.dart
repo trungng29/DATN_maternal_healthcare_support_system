@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maternal_health_care/app_data.dart';
 import 'package:maternal_health_care/main.dart';
+import 'package:maternal_health_care/features/billing/viewmodels/billing_view_model.dart';
 import 'package:maternal_health_care/placeholder_screens.dart';
 import 'package:maternal_health_care/queue_widgets.dart';
 
@@ -20,7 +21,7 @@ Future<void> reveal(WidgetTester tester, Finder target) async {
 
 void main() {
   testWidgets(
-    'Restored billing and payment previews cannot change account data or call staff APIs',
+    'Profile has no billing history and isolated payment previews stay read-only',
     (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
@@ -30,20 +31,32 @@ void main() {
       final store = AppStore(api: fake.api);
       await tester.pumpWidget(MaternalHealthCareApp(store: store));
       await tester.pumpAndSettle();
-      final updatedAt = find.textContaining('Cập nhật lúc');
-      await reveal(tester, updatedAt);
-      expect(
-        find.ancestor(of: updatedAt, matching: find.byType(QueueCard)),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Hóa đơn'));
+      expect(find.byType(QueueCard), findsNothing);
+      await tester.tap(find.text('Cá nhân'));
       await tester.pumpAndSettle();
-      await reveal(tester, find.byType(InvoiceTile));
-      await tester.tap(find.byType(InvoiceTile));
+      await reveal(tester, find.text('Đổi mật khẩu'));
+      expect(find.text('Lịch sử hóa đơn'), findsNothing);
+      expect(
+        fake.adapter.requests.where((r) => r.path.contains('/billing/')),
+        isEmpty,
+      );
+
+      // The payment preview is no longer reachable from any patient tab.
+      Navigator.of(tester.element(find.byType(NavigationBar))).push<void>(
+        MaterialPageRoute(
+          settings: const RouteSettings(name: '/invoice-preview'),
+          builder: (_) => InvoiceDetailScreen(
+            vm: InvoiceDetailViewModel(
+              store.dependencies.billing,
+              invoiceBody()['id'] as String,
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Chi tiết hóa đơn'), findsOneWidget);
-      await reveal(tester, find.text('Thanh toán ngay'));
-      await tester.tap(find.text('Thanh toán ngay'));
+      await reveal(tester, find.text('Xem phương thức thanh toán'));
+      await tester.tap(find.text('Xem phương thức thanh toán'));
       await tester.pumpAndSettle();
       final confirm = find.widgetWithText(
         ElevatedButton,
@@ -127,7 +140,7 @@ void main() {
       final store = AppStore(api: fake.api);
       await tester.pumpWidget(MaternalHealthCareApp(store: store));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Khám thai').first);
+      await tester.tap(find.text('Chi tiết lịch khám'));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Hủy lịch khám'));
       await tester.tap(find.text('Hủy lịch khám'));

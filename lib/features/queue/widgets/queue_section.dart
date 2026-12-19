@@ -24,18 +24,11 @@ class QueueSection extends StatelessWidget {
             style: AppText.small,
           );
     final tickets = journey?.tickets ?? <QueueTicket>[];
-    final active = tickets
-        .where(
-          (ticket) => const {
-            'TICKET_STATE_WAITING',
-            'TICKET_STATE_CALLED',
-            'TICKET_STATE_IN_SERVICE',
-          }.contains(ticket.state),
-        )
-        .toList();
-    final visible = compact
-        ? (active.isNotEmpty ? active : tickets).take(1)
-        : tickets;
+    final first = journey?.displayTicket;
+    final visible = [
+      ?first,
+      if (!compact) ...tickets.where((ticket) => ticket != first),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

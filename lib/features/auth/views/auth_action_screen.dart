@@ -1,4 +1,5 @@
 import '../viewmodels/auth_form_view_model.dart';
+import 'password_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:maternal_health_care/app_data.dart';
@@ -171,6 +172,21 @@ class _AuthActionScreenState extends State<AuthActionScreen> {
                       loading: submitting,
                     ),
                   ],
+                  if (!widget.registration)
+                    TextButton(
+                      onPressed: submitting
+                          ? null
+                          : () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PasswordScreen(
+                                  store: widget.store,
+                                  recovery: true,
+                                ),
+                              ),
+                            ),
+                      child: const Text('Đã có liên kết? Đặt lại mật khẩu'),
+                    ),
                 ],
               ),
             ),

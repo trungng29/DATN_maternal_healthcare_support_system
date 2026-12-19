@@ -75,22 +75,6 @@ class BookingRepository {
     BookingSlot.fromJson,
   );
 
-  Future<BookingQuote> quote(String serviceId, String rank, DateTime at) async {
-    final raw = await api.request(
-      'GET',
-      '/api/catalog/services/$serviceId/estimate',
-      authenticated: false,
-      query: {
-        'doctorRankCode': rank,
-        'at': at.toUtc().toIso8601String(),
-        'currency': 'VND',
-      },
-    );
-    return parseResponse(
-      () => BookingQuote.fromJson(jsonObject(jsonObject(raw)['data'])),
-    );
-  }
-
   Future<BookingHold> hold({
     required String serviceId,
     required BookingMode mode,

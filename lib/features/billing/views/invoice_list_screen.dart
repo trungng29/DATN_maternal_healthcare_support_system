@@ -7,73 +7,57 @@ import '../viewmodels/billing_view_model.dart';
 import 'billing_screens.dart';
 
 class InvoicesScreen extends StatelessWidget {
-  const InvoicesScreen({
-    super.key,
-    required this.vm,
-    required this.onInvoice,
-    required this.onNotifications,
-    this.unreadCount = 0,
-  });
+  const InvoicesScreen({super.key, required this.vm, required this.onInvoice});
   final BillingViewModel vm;
   final ValueChanged<InvoicePresentation> onInvoice;
-  final VoidCallback onNotifications;
-  final int unreadCount;
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: vm,
     builder: (context, _) => AppRefreshIndicator(
-      onRefresh: () => Future.wait([vm.load(), vm.loadSummary()]),
+      onRefresh: () => Future.wait([
+        vm.load(),
+        if (vm.appointmentId == null) vm.loadSummary(),
+      ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
         children: [
-          PageHeading(
-            'Hóa đơn',
-            subtitle: 'Theo dõi và thanh toán chi phí khám',
-            actions: [
-              IconAction(
-                Icons.notifications_none,
-                label: 'Mở thông báo',
-                onPressed: onNotifications,
-                badge: unreadCount,
-              ),
-            ],
-          ),
           const SizedBox(height: 14),
-          Panel(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${vm.unpaidCount ?? '—'} hóa đơn chưa thanh toán',
-                        style: AppText.small,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        vm.outstandingTotal == null
-                            ? '—'
-                            : formatMoney(vm.outstandingTotal!),
-                        style: AppText.pageTitle,
-                      ),
-                      const Text(
-                        'Tổng còn phải thanh toán',
-                        style: AppText.small,
-                      ),
-                      if (vm.summaryLoading)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: LinearProgressIndicator(),
+          if (vm.appointmentId == null)
+            Panel(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${vm.unpaidCount ?? '—'} hóa đơn chưa thanh toán',
+                          style: AppText.small,
                         ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          vm.outstandingTotal == null
+                              ? '—'
+                              : formatMoney(vm.outstandingTotal!),
+                          style: AppText.pageTitle,
+                        ),
+                        const Text(
+                          'Tổng còn phải thanh toán',
+                          style: AppText.small,
+                        ),
+                        if (vm.summaryLoading)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: LinearProgressIndicator(),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const IconTile(Icons.receipt_long_outlined, size: 44),
-              ],
+                  const IconTile(Icons.receipt_long_outlined, size: 44),
+                ],
+              ),
             ),
-          ),
           if (vm.summaryError != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),

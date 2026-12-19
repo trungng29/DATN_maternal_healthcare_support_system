@@ -20,16 +20,21 @@ enum InvoiceStatus {
 
 class InvoiceLine {
   const InvoiceLine({
+    this.source = '',
     required this.description,
     required this.quantity,
     required this.unitAmount,
     required this.amount,
   });
-  final String description;
+  final String description, source;
+  bool get isSurcharge => description.startsWith('Doctor rank surcharge');
+  String get displayName =>
+      isSurcharge ? 'Phụ phí bác sĩ theo yêu cầu' : description;
   final int quantity;
   final int unitAmount;
   final int amount;
   factory InvoiceLine.fromJson(Map<String, dynamic> json) => InvoiceLine(
+    source: json['source'] as String? ?? '',
     description: json['descriptionSnapshot'] as String,
     quantity: json['quantity'] as int,
     unitAmount: json['unitAmountMinor'] as int,
@@ -51,6 +56,8 @@ class Invoice {
     required this.createdAt,
     required this.lines,
     this.appointmentId,
+    this.type,
+    this.encounterId,
     this.dueAt,
     this.paidAt,
     this.paymentMethod,
@@ -60,6 +67,7 @@ class Invoice {
   final String code;
   final String patientId;
   final String? appointmentId;
+  final String? type, encounterId;
   final InvoiceStatus status;
   final String currency;
   final int total;
@@ -72,8 +80,16 @@ class Invoice {
   final String? paymentMethod;
   final String? transactionCode;
   final List<InvoiceLine> lines;
-  String get description =>
-      lines.isEmpty ? 'Chi phí khám' : lines.first.description;
+  String get description {
+    final services = lines.where((line) => !line.isSurcharge).toList();
+    if (services.isEmpty) return 'Chi phí khám';
+    if (services.length == 1) return services.single.displayName;
+    final label = services.every((line) => line.source == 'PERFORMED_SERVICE')
+        ? 'Cận lâm sàng'
+        : 'Chi phí khám';
+    return '$label · ${services.length} dịch vụ';
+  }
+
   bool get canPreviewPayment =>
       status != InvoiceStatus.cancelled &&
       status != InvoiceStatus.paid &&
@@ -87,6 +103,8 @@ class Invoice {
       code: json['invoiceNumber'] as String,
       patientId: json['patientId'] as String,
       appointmentId: json['appointmentId'] as String?,
+      type: json['type'] as String?,
+      encounterId: json['encounterId'] as String?,
       status: InvoiceStatus.parse(json['status'] as String),
       currency: json['currency'] as String,
       total: json['totalMinor'] as int,

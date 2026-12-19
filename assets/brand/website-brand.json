@@ -3,6 +3,7 @@
     "tokensSha256":  "D5030E0C6B70AFDAD1FB1E08C6C8FA064D837E869D90188D4EFEF91B2EF4CD1B",
     "assetsSha256":  {
                          "logo-symbol.png":  "6952604AEC98B191B69076BA29206C6F67D0289AF65DCAC0C66E99072C117A2D",
+                         "logo-symbol-ui.png":  "E509910B2C217CEC63BE8302BF7851B7BA4C9885CD6339D3FE449C2A7C3E309C",
                          "logo-full.png":  "ACFCBB4BDE8017BEFE647C698E3CF1FD0A6ACD1BBC80AF560984951A5A27EDE6"
                      },
     "mobileColorPolicy":  "Blue indicators, attention/error text and accent-soft surfaces; website danger token is excluded. See AGENTS.md."

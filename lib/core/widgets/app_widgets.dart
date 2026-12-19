@@ -19,7 +19,7 @@ class Panel extends StatelessWidget {
     this.color = AppColors.surface,
     this.borderColor = AppColors.border,
     this.radius = 18,
-    this.shadow = true,
+    this.shadow = false,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -30,7 +30,6 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: padding,
     decoration: BoxDecoration(
       color: color,
       border: Border.all(color: borderColor),
@@ -45,7 +44,12 @@ class Panel extends StatelessWidget {
             ]
           : null,
     ),
-    child: child,
+    child: Material(
+      type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    ),
   );
 }
 
@@ -79,12 +83,13 @@ class AppButton extends StatelessWidget {
         ? Colors.white
         : AppColors.blue;
     return SizedBox(
-      height: 48,
       width: double.infinity,
       child: ElevatedButton(
         onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          elevation: secondary || danger ? 0 : 3,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          elevation: 0,
           shadowColor: AppColors.blue.withValues(alpha: .20),
           foregroundColor: foreground,
           backgroundColor: background,
@@ -99,7 +104,7 @@ class AppButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(13),
           ),
           textStyle: const TextStyle(
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             fontFamily: 'BeVietnamPro',
           ),
@@ -151,7 +156,7 @@ class StatusPill extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           color: foreground,
         ),
@@ -178,7 +183,7 @@ class SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 25, bottom: 12),
+    padding: const EdgeInsets.only(top: 15, bottom: 9),
     child: Row(
       children: [
         Expanded(child: Text(title, style: AppText.section)),
@@ -371,7 +376,7 @@ class InfoPair extends StatelessWidget {
       children: [
         Expanded(child: Text(label, style: AppText.small)),
         const SizedBox(width: 12),
-        Flexible(
+        Expanded(
           child: Text(
             value,
             style: AppText.body.copyWith(fontWeight: FontWeight.w700),

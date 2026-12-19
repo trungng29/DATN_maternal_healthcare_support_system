@@ -1,6 +1,84 @@
 # Nhật ký triển khai ứng dụng
 
-Nguồn thiết kế: `D:\DATN_mobile_app\design_reference` (giải nén từ `Mobile-prototype.zip`). Các mục bên dưới ghi lịch sử prototype; trạng thái tích hợp hiện tại xem phần ngày 29/11/2026 và `README.md`.
+## 18/12/2026 · Đặt khám, lịch tuần và theo dõi số thứ tự
+
+- Lịch tuần dùng nền để phân biệt ngày được chọn và ngày có lịch. Đã bỏ chấm dưới ngày, giữ số lịch trong nhãn đọc màn hình.
+- Làm lại các bước chọn dịch vụ, bác sĩ, ngày giờ, xác nhận và phiếu hẹn. Có lọc chuyên khoa, hai cách chọn bác sĩ, hai tuần đặt khám, nhóm giờ sáng và chiều, giờ hết chỗ, tổng tạm tính, trạng thái khi giờ hẹn thay đổi hoặc lịch bị hủy. Giữ nguyên luồng giữ chỗ và xác nhận của ứng dụng.
+- Danh sách chỉ hiện số trên lịch đã tiếp nhận hoặc đang khám có mã khớp với hành trình. Ưu tiên số đang gọi, đang phục vụ rồi đến số chờ. Tổng quan và chi tiết vẫn hiện kết quả cuối khi hết số hoạt động. Phân biệt chưa cấp số, chưa phân phòng, đã bỏ lượt, hủy số và hoàn tất một bước.
+- Bản Android chính đã cài trên máy ảo. Kiểm tra danh mục 14 dịch vụ, lọc Sản khoa, chọn bác sĩ, thay ngày, chọn giờ và mở xác nhận. Đã bỏ bản nháp kiểm thử. Không xác nhận lịch trên hệ thống thật, không sửa backend. Đổi và hủy lịch ở ứng dụng vẫn là biểu mẫu xem trước.
+- Bản kiểm thử riêng dùng `test/support/booking_preview.dart` và API giả để chạy qua đặt thành công, giờ hết chỗ, 7 trạng thái lịch, gọi số khi ở màn khác, mở hành trình, kết quả và lỗi tải. Chưa kiểm tra phát sự kiện SSE từ web hoặc thông báo hệ điều hành trên thiết bị thật trong lượt này. Đã gỡ bản kiểm thử sau khi chụp.
+- Đã chạy `flutter analyze --no-pub` không có cảnh báo, 3/3 bài kiểm tra màu và 138/138 bài kiểm thử toàn bộ ứng dụng đạt. Kiểm tra `git diff --check` đạt. Thư viện tại `output/dat-kham-va-trang-thai-20261218/index.html` và `bo-anh-android.zip` có 77 ảnh PNG 1080 × 2400, gồm 8 ảnh danh mục và giờ khám của bản chính, 69 ảnh từ dữ liệu thử nghiệm. Đã kiểm tra mở ảnh, bộ lọc và phím chuyển ảnh ở 390 px và 1440 px. Tệp bằng chứng được lưu cục bộ, không đưa vào Git.
+
+## 17/12/2026 · Rút gọn phiếu khám và làm mới Lịch khám, Chỉnh sửa hồ sơ
+
+- Ảnh 1–5. `visit_overview.dart` chỉ hiện tên người khám. `visit_results.dart` bỏ phần chẩn đoán và chỉ số trùng phiếu PDF, gom các liên kết dưới tiêu đề “Kết quả khám bệnh”, bỏ dòng phụ, giờ tải và ngày kê đơn. `visit_invoices.dart` bỏ mã hóa đơn trên giao diện. Vẫn đối chiếu mã hóa đơn, người khám, lịch hẹn và hồ sơ khi tải.
+- Ảnh 6–7. Hiện đủ CCCD trong hồ sơ cá nhân, biểu mẫu và xác nhận đặt khám. Chia biểu mẫu thành hai nhóm, hiển thị email chỉ đọc, giữ nút lưu ở cuối màn hình. Số điện thoại Việt Nam hiển thị đầu 0, gửi số hồ sơ theo định dạng +84. Không đổi dữ liệu người dùng khi kiểm tra trên máy ảo.
+- Ảnh 8. `appointments_screen.dart` có nút đặt lịch, hai chế độ xem và bộ lọc. `appointment_tile.dart` làm nổi bật ngày và khung giờ theo giờ Việt Nam, giữ mã lịch hẹn, bác sĩ và phòng. `appointment_calendar_screen.dart` hiển thị ngày có lịch bằng chấm và giữ lưới giờ theo tuần.
+- Đã kiểm tra trực tiếp trên máy ảo Android bằng phiên demo, bao gồm chuyển chế độ, lọc trạng thái, tuần trống, quay về hôm nay, mở ba PDF, hai hóa đơn, hồ sơ và bộ chọn ngày sinh. Ảnh trước và sau nằm tại `output/mobile-ho-so-lich-kham-20261217/index.html` trên máy, không đưa vào Git vì chứa thông tin cá nhân.
+- `flutter analyze --no-pub` không có cảnh báo. `flutter test --no-pub` đạt 133/133, bao gồm 3 kiểm thử màu. Đã kiểm thử với dữ liệu giả cho thao tác lưu, xác thực số, CCCD bắt đầu bằng 0, bàn phím mở, phóng to chữ và phân công lại bác sĩ. Bản debug đã cài lên máy ảo. Chưa thử trên iOS hoặc điện thoại thật. Không sửa web hay backend.
+
+## 17/12/2026 · Một trang chi tiết cho từng lịch khám
+
+- Tổng quan, danh sách lịch khám, kết quả sau khi khám và thông báo thanh toán đều dẫn đến lịch hẹn tương ứng. Bỏ thẻ chi phí, nút “Chi phí lần khám” và mục “Lịch sử hóa đơn” ở Cá nhân. Không tải tổng hóa đơn khi mở ứng dụng. Vẫn hiển thị giá dịch vụ khi đặt mới.
+- Đầu trang hiển thị trạng thái, mã hẹn có thể sao chép, giờ hẹn, thông tin người khám với số điện thoại và CCCD che bớt, bác sĩ, khoa, phòng và hình thức đặt. Hiển thị lý do đặt, lý do hủy, số đang gọi và các mốc thực tế khi có dữ liệu.
+- Với lịch hoàn thành, hiển thị kết quả, chỉ số đo, phiếu khám và tệp cận lâm sàng, kế hoạch chăm sóc, đơn thuốc và lịch nhắc. Ẩn hướng dẫn dùng thuốc và thao tác nhắc trên đơn đã hủy hoặc bị thay thế. Mỗi hóa đơn có danh sách dịch vụ và trạng thái thanh toán ngay trong trang. Đối chiếu người khám, lịch hẹn và mã hồ sơ nếu có. Lỗi tải từng phần có thể thử lại.
+- Đã mở cùng lịch hẹn từ Tổng quan và Lịch khám trên máy ảo Android với tài khoản demo, kiểm tra ba PDF, màn hình đặt giờ thuốc, hai hóa đơn, các mốc thời gian và mục Tài khoản. Ảnh đối chiếu được lưu cục bộ trong `output/chi-tiet-lich-kham-20261217/index.html`, loại khỏi Git vì có dữ liệu hồ sơ.
+- `flutter analyze` không phát hiện vấn đề. Đạt 131/131 kiểm thử, gồm 10 kiểm thử mới và 3 kiểm thử màu. Có kiểm thử giao diện ở 320 dp với chữ phóng 160% và 411 dp, gọi lượt mô phỏng, lịch hủy, chờ phân công lại, phân trang hóa đơn, dữ liệu sai người và lỗi tải riêng từng phần. Đã build và cài bản debug từ `lib/main.dart`. Chưa kiểm tra trên iOS hoặc thiết bị thật. Không thay đổi web, backend hay dữ liệu khám. Đổi và hủy lịch vẫn ở chế độ xem trước như phiên bản cũ.
+
+## 17/12/2026 · Tổng quan theo lịch và lượt khám
+
+- Triển khai [thiết kế Tổng quan](docs/KE_HOACH_TONG_QUAN_MOBILE.md). Thẻ chính ưu tiên lượt tại viện, lịch hôm nay, lần vừa khám xong trong ngày và lịch tương lai. Chỉ hiển thị hai mốc có thật, giữ thông báo gọi số khi rời thẻ chính. Hiện mã hẹn trên phiếu riêng, kèm thao tác sao chép. Khi lịch không còn là lịch được theo dõi, mã đang mở sẽ ẩn.
+- Tách lỗi tải lịch sử khỏi lỗi tải lịch hẹn. Người mới có hướng dẫn ba bước. Người đã khám có lối mở kết quả, xem lịch sử đã lọc và đặt tiếp. Hiển thị giờ thuốc theo UTC+7, gộp các thuốc cùng giờ, kiểm tra quyền nhắc trên thiết bị và phân biệt dữ liệu lưu tạm với lịch vừa đồng bộ. Không đánh dấu đã uống theo đồng hồ.
+- Dùng ảnh gốc từ web cho thẻ cẩm nang. `url_launcher` mở trang công khai đã cấu hình qua `WEB_BASE_URL`. Câu hỏi gợi ý chỉ điền vào ô chat. Không đổi web, backend hoặc cơ sở dữ liệu.
+- Kiểm tra trên máy ảo Android API 36 và [lưu 17 ảnh chụp](docs/previews/tong-quan-android/index.html). Bản QA dùng `test/support/home_preview.dart` với phản hồi API mô phỏng, gồm 10 tình huống. Cẩm nang và bộ chọn tuần được mở trên trang web cục bộ. Bản chính dùng `lib/main.dart` với phiên đăng nhập sẵn có.
+- Flutter analyze không báo lỗi. 121/121 kiểm thử đạt, gồm 13 kiểm thử mới và 3 kiểm thử quy tắc màu. Kiểm tra giao diện 320, 360 và 412 dp với chữ phóng to, lỗi từng phần, lịch bị rút, chuyển trạng thái gọi số, khung giờ trùng và đổi ngày. Chưa kiểm tra trên iOS hoặc máy thật. Lần này không thực hiện lại giao dịch, quy trình khám liên thông hay đo thời điểm phát chuông.
+
+## 17/12/2026 · Đồng bộ logo đăng nhập với navbar web
+
+- Màn đăng nhập dùng nguyên tệp `logo-symbol-ui.png` của `PortalBrand`. Tên bệnh viện dùng Be Vietnam Pro 900, chữ HOSPITAL và cụm “yên tâm” dùng màu cam như trên web. Cả cụm thu nhỏ theo chiều rộng khả dụng. Giữ nguyên logo rút gọn trên phiếu hẹn và biểu tượng ứng dụng.
+- Đã đối chiếu [navbar web](docs/previews/navbar-web-reference.png) với [màn đăng nhập Android](docs/previews/login-navbar-android.png), kiểm tra SHA-256 của biểu tượng và bổ sung kiểm thử ở chiều rộng 320 dp. Flutter analyze không báo lỗi, 108/108 kiểm thử đạt, gồm 3 kiểm thử màu. Đã gỡ bản QA và cài cập nhật bản chính trên máy ảo Android.
+
+## 17/12/2026 · Kiểm thử liên thông và nhắc thuốc trên Android
+
+- Chạy máy ảo Android API 36 bằng bản debug có hậu tố .qa khi đặt biến TAMAN_QA_INSTALL=1, giữ riêng phiên đang dùng. Đã cài lại APK chính và gỡ đúng bản QA sau khi kết thúc. Tài liệu đối chiếu cục bộ nằm trong [thư viện 184 ảnh và 5 video](output/kiem-thu-mobile-20261217/index.html) và [báo cáo kiểm thử](output/kiem-thu-mobile-20261217/BAO_CAO.md).
+- Thử 4 lịch của một hồ sơ giả lập qua ứng dụng và web cục bộ. Một ca hoàn tất từ đặt, tiếp nhận, gọi 201-02 tại P.201, khám, thu thử hai khoản tiền mặt, xác minh hai tệp, đơn thuốc và trả kết quả. Ba lịch còn lại dùng để thử đặt hai chiều, dời và hủy. Không còn lịch thử sắp tới hoặc chuông chờ. Các bản ghi nghiệp vụ QA được giữ để đối chiếu.
+- Bổ sung SSE lịch bệnh nhân bên cạnh SSE hộp thư, kết nối lại độc lập và làm mới dự phòng. Hiện thông báo gọi lượt trên mọi màn trong phiên mở. Kiểm tra lịch vừa theo dõi trước khi báo hoàn tất. Đồng bộ cả phiếu đặt thành công khi thay đổi trạng thái hoặc trở về từ chi tiết. Giữ lịch trong ngày theo UTC+7, tách nhóm lịch hủy, ẩn hành động chi phí rỗng khi hủy.
+- Nhắc thuốc Android hoạt động độc lập với FCM. Người dùng chọn bật trên máy khi lưu. Hẹn từng mốc hữu hạn theo giờ Việt Nam, gộp trùng phút, tối đa 400 mốc gần nhất, cập nhật khi đồng bộ, ẩn tên thuốc và dọn thông báo khi xóa hết lịch hoặc đăng xuất. Nếu thiếu quyền báo chính xác, app cảnh báo việc báo trễ. Lúc 21:45 chạy nền ghi nhận trễ 33 ms. Lúc 22:00 tiến trình đã dừng, Android khởi chạy bộ nhận và ghi nhận trễ 2,966 giây. Nhật ký có phát âm thanh cho cả hai ca. Không đo loa thật.
+- Web bệnh nhân ở worktree mvp từng giữ giờ cũ sau sự kiện dời và hiện chi phí tạm tính cho phiếu đã hủy không có hóa đơn. Sửa PatientAppointmentsPage.tsx, kiểm tra lại trên Vite và dựng lại riêng container frontend tại cổng 3000. Không sửa backend, gateway, chatbot hay schema. Không thay đổi dữ liệu trực tiếp bằng SQL.
+- Flutter analyze sạch, 107/107 kiểm thử đạt, trong đó bộ quy tắc màu đạt 3/3. TypeScript sạch và Vitest đạt 233/233. Đã kiểm tra liên kết, giải mã ảnh, phát video và kiểm tra gói ZIP. Chưa thử iOS, máy thật, FCM gọi số khi đóng ứng dụng, khởi động lại thiết bị, ép dừng, tối ưu pin từng hãng, giao dịch ngân hàng, gửi email và mô hình sinh bên ngoài. API đổi/hủy dành cho nhân viên nên giao diện bệnh nhân vẫn là bản xem trước.
+
+## 17/12/2026 · Ứng dụng bệnh nhân với ba tab
+
+Thực hiện trong worktree `mobile` từ `8a6755d`. Không thay đổi web, gateway, backend, cấu trúc hay dữ liệu nghiệp vụ trong database. Những mục cũ bên dưới ghi lại các phiên bản trước.
+
+### Thay đổi
+
+- **Tổng quan, Lịch khám, Cá nhân** thay cho năm tab. Hiển thị lượt đang gọi trước các trạng thái chờ. Vé cũ không được mở nhầm lượt mới. Hàng đợi chỉ hiển thị thông tin máy chủ cung cấp. Truy cập hóa đơn từ Cá nhân, thông báo và từng lần khám.
+- **Đặt lịch** tách thành màn riêng. Có thể quay về danh sách, tiếp tục hoặc bỏ bản nháp. Giữ theo dõi thời hạn và khóa chống gửi trùng. Bỏ yêu cầu tới đường dẫn báo giá không tồn tại. Đối chiếu giá với `PatientBookingPage.tsx`, lấy giá dịch vụ và cộng phụ phí cho bác sĩ được chọn. Không gửi giá tự tính để ghi giao dịch. Khi thiếu giá, app yêu cầu tải lại. Phụ phí di động phải đồng bộ khi quy tắc web thay đổi.
+- **Hồ sơ** hiển thị địa chỉ toàn chiều ngang, định dạng số điện thoại, che CCCD và chỉ báo khi còn thiếu thông tin. Cho phép chọn hoặc xóa ảnh, sửa người liên hệ, đặt người ưu tiên, đổi mật khẩu và dán liên kết đặt lại mật khẩu. Back Android về đúng màn và hỏi trước khi bỏ thay đổi trên biểu mẫu hồ sơ.
+- **Sau khám** tách kết quả và chi phí. Tra cứu tài liệu theo lượt khám, đọc PDF hoặc ảnh trong bộ nhớ bằng yêu cầu xác thực. Đơn đã hủy và đơn thuộc hồ sơ khác không tạo lời nhắc. Người dùng tự đặt thời gian theo đơn. Tổng quan hiển thị lịch trong ngày theo UTC+7. Chưa cài báo thức hệ điều hành.
+- **Hóa đơn** phân biệt dịch vụ thực hiện với phụ phí bác sĩ. Biên nhận đã trả ẩn nút thanh toán. Thông báo kèm mã và số tiền khi có dữ liệu. Với dữ liệu một trang, lúc mở app giảm từ hai lượt lấy hóa đơn theo mã cũ xuống một lượt đo trong kiểm thử. Tổng công nợ vẫn duyệt đủ trang, dùng lại tối đa hai phút khi làm mới nền, tải lại khi có sự kiện hoặc kéo làm mới.
+- **Trợ lý Tâm An** dùng kết nối riêng tới `/api/chat`, giữ mã phiên khách trong bộ nhớ, hiển thị Markdown, cảnh báo và phản hồi thiếu bằng chứng. Không gửi thông tin tài khoản hay hồ sơ cùng câu hỏi. Khi làm mới hoặc rời màn hình, app yêu cầu đóng phiên khách nếu đã nhận được mã phiên.
+- **Build** dùng Flutter localizations tiếng Việt, image_picker, printing và flutter_markdown_plus. Ghim image 4.5.4 để tương thích archive do pdf yêu cầu. Tắt biên dịch Kotlin tăng dần vì bộ nhớ đệm Pub trên ổ C và dự án trên ổ D làm image_picker_android không biên dịch được.
+
+### Xác minh
+
+| Phạm vi | Kết quả |
+| --- | --- |
+| Kiểm tra mã | `flutter analyze --no-pub` sạch. Định dạng 49 tệp Dart không còn khác biệt. |
+| Tự động | `flutter test --no-pub --reporter expanded` đạt 97/97, bao gồm 12 kiểm thử mới. `flutter test --no-pub test/color_policy_test.dart` đạt 3/3. Đã kiểm tra hồ sơ dài tại 320 dp × 160%, 360 dp × 130% và 412 dp × 100%. |
+| Android | Build APK debug và cài đè giữ phiên trên emulator-5554. SHA-256 của tệp trên máy ảo khớp bản build, `b4b897f9fa0beacb5785943c58764d6ef885e6f0c94df4c711c62923f95f8697`. |
+| Đặt khám qua gateway | Khám thai định kỳ ngày 18/12, hệ thống xếp lúc 09 giờ tạm tính 300.000 ₫, chọn bác sĩ hạng MASTER lúc 15 giờ tạm tính 450.000 ₫. Cả hai vào được bước xác nhận. Mở lại bản nháp giữ đúng lựa chọn, bỏ nháp trở về trạng thái ban đầu. Không bấm tạo lịch thật. |
+| Kiểm tra bằng phiên demo | Mở danh sách, lịch tuần, hồ sơ, liên hệ, sửa hồ sơ, Back Android, thông báo, trợ lý, chi tiết lần khám, hai hóa đơn, phiếu tổng hợp, hai PDF cận lâm sàng, đơn và biểu mẫu đặt giờ. Mã in sẵn trong cả hai PDF mẫu khác mã của lần khám đang mở. Tệp trên máy chủ được giữ nguyên. |
+| Dùng API giả lập | Ghi lịch, chống gửi trùng, gọi lượt, thông báo cũ, sửa liên hệ, gửi ảnh khi làm mới token, lưu và xóa lịch thuốc, tách tài khoản và phiên khách chatbot. Không gửi câu hỏi thật tới mô hình. |
+
+**Giới hạn** — Chưa kiểm tra trên iOS, thiết bị thật, push của hệ điều hành hoặc quy trình tiếp nhận trực tiếp với nhân viên. Không thay đổi mật khẩu, ảnh, người liên hệ, đơn hoặc thông tin bệnh nhân thật. Quyền bệnh nhân vẫn chỉ cho xem trước hủy, đổi lịch và thanh toán trực tuyến. Đặt lại mật khẩu trên mobile dùng thao tác dán liên kết hoặc mã từ email.
+
+[Chọn dịch vụ](./docs/previews/mobile-final/dich-vu.png) · [Chọn giờ và xem giá](./docs/previews/mobile-final/chon-gio.png) · [Trợ lý](./docs/previews/mobile-final/tro-ly.png)
+
+## Lịch sử phiên bản trước
+
+Nguồn thiết kế ban đầu là thư mục `D:\DATN_mobile_app\design_reference` giải nén từ Mobile-prototype.zip.
 
 ## Hiển thị lựa chọn đồng ý nghiên cứu trong luồng đặt lịch
 
