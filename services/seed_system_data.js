@@ -183,6 +183,17 @@ async function main() {
       'billing.notification_relay_settings', 'consultation.notification_relay_settings',
       'medical-record.clinical_email_relay_settings',
     ]);
+    // Starter rows from 20261211160000_seed_treatment_plan_templates.
+    const starterTemplateIds = [
+      'fb964cdc-5693-482c-8891-908c18b0c701',
+      'fb964cdc-5693-482c-8891-908c18b0c702',
+      'fb964cdc-5693-482c-8891-908c18b0c703',
+      'fb964cdc-5693-482c-8891-908c18b0c704',
+      'fb964cdc-5693-482c-8891-908c18b0c705',
+      'fb964cdc-5693-482c-8891-908c18b0c706',
+      'fb964cdc-5693-482c-8891-908c18b0c707',
+      'fb964cdc-5693-482c-8891-908c18b0c708',
+    ];
     const populated = [];
     let complete = true;
     for (const [name, client] of Object.entries(clients)) {
@@ -207,7 +218,14 @@ async function main() {
       let hasFoundation = false;
       for (const { tablename } of tables) {
         const table = '"' + tablename.replaceAll('"', '""') + '"';
-        const { rows: [row] } = await client.query('SELECT EXISTS (SELECT 1 FROM public.' + table + ') AS populated');
+        const isTemplateTable = name === 'treatment-plan' && tablename === 'treatment_plan_templates';
+        const filter = isTemplateTable
+          ? ' WHERE id <> ALL($1::uuid[]) OR NOT is_active OR updated_at <> created_at'
+          : '';
+        const { rows: [row] } = await client.query(
+          'SELECT EXISTS (SELECT 1 FROM public.' + table + filter + ') AS populated',
+          isTemplateTable ? [starterTemplateIds] : [],
+        );
         if (row.populated) populated.push(name + '.' + tablename);
         if (tablename === foundationTables[name]) hasFoundation = row.populated;
       }
