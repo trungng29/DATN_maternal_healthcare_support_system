@@ -275,18 +275,22 @@ export function PatientAppointmentsPage() {
   // 1. Tải danh sách lịch hẹn & dữ liệu bổ trợ từ DB (gồm STT hàng đợi & thanh toán)
   useEffect(() => {
     let active = true;
-    if (isFirstLoadRef.current) {
+    const initialLoad = isFirstLoadRef.current;
+    if (initialLoad) {
       setLoading(true);
     }
 
     Promise.all([
-      listAllAppointments(auth.request).catch(() => []),
+      listAllAppointments(auth.request).catch(() => initialLoad ? [] : null),
       listDoctors(auth.request).catch(() => []),
       listSpecialties(auth.request).catch(() => []),
       getMyPatient(auth.request).catch(() => null),
     ]).then(async ([appList, docList, specList, profile]) => {
-      if (!active) return;
+      if (!active || !appList) return;
       setAppointments(appList);
+      setSelectedTicket((current) => current
+        ? appList.find((item) => item.id === current.id) ?? current
+        : null);
       setDoctors(docList || []);
       setSpecialties(specList || []);
       setPatientProfile(profile);
@@ -315,8 +319,10 @@ export function PatientAppointmentsPage() {
   usePatientRealtime({
     streamFn: auth.stream,
     onAppointmentEvent: (event) => {
-      // 0. Nếu bệnh nhân vừa tạo lịch mới, reload lại danh sách lịch hẹn ngay
-      if (event.eventType === 'appointment.created') {
+      // SSE có thể thiếu giờ mới, bác sĩ, lý do hủy hoặc encounterId.
+      // Đọc lại phiếu chính thức, kể cả khi người bệnh đang mở danh sách.
+      if (['appointment.created', 'appointment.rescheduled', 'appointment.reassigned',
+        'appointment.cancelled', 'appointment.completed'].includes(event.eventType)) {
         setReloadTrigger((n) => n + 1);
         return;
       }
@@ -410,7 +416,10 @@ export function PatientAppointmentsPage() {
       // 4. Refetch ngầm thông tin hàng đợi & hóa đơn chính thức từ DB để bảo đảm 100% khớp dữ liệu thật
       const reloadQueueAndInvoices = () => {
         fetchAppointmentsQueueMap(auth.request, [event.appointmentId]).then((qMap) => {
-          if (qMap && qMap.size > 0) setQueueMap(qMap);
+          const ticket = qMap?.get(event.appointmentId);
+          if (ticket) {
+            setQueueMap((current) => new Map(current).set(event.appointmentId, ticket));
+          }
         });
         fetchAppointmentInvoicesMap(auth.request, [event.appointmentId]).then((invMap) => {
           if (invMap && invMap.has(event.appointmentId)) {
@@ -572,6 +581,7 @@ export function PatientAppointmentsPage() {
     const specialtyName = apt.specialtyId ? specialtyMap.get(apt.specialtyId)?.name : 'Sản khoa';
     const queueInfo = apt.id ? queueMap.get(apt.id) : null;
     const invoice = apt.id ? invoiceMap.get(apt.id) : null;
+    const showFees = apt.status !== 'CANCELLED' || Boolean(invoice);
 
     const cardVariant = isCancelled
       ? 'is-cancelled'
@@ -651,15 +661,17 @@ export function PatientAppointmentsPage() {
             </span>
 
             {/* Huy hiệu thanh toán */}
-            <PaymentStatusBadge
-              appointmentStatus={apt.status}
-              invoice={invoice}
-              showDesc={false}
-            />
+            {showFees && (
+              <PaymentStatusBadge
+                appointmentStatus={apt.status}
+                invoice={invoice}
+                showDesc={false}
+              />
+            )}
           </div>
 
           {/* Chi phí viện phí & Phát sinh cận lâm sàng (nếu có) */}
-          {(() => {
+          {showFees && (() => {
             const initialFee = Number(invoice?.initialFeeMinor ?? apt.pricing?.estimatedTotalMinor ?? 300000);
             const totalFee = Number(invoice?.totalMinor ?? invoice?.total ?? apt.pricing?.estimatedTotalMinor ?? 300000);
             const extraFee = Number(invoice?.extraFeeMinor ?? (totalFee > initialFee ? totalFee - initialFee : 0));
