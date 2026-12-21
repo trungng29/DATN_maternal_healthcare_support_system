@@ -1,0 +1,285 @@
+.workspace {
+  --rail-width: 268px;
+  --header-height: 84px;
+  --gutter: clamp(20px, 2vw, 36px);
+  --content-width: 1640px;
+  --muted: #586f88;
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  align-items: start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.workspace[data-collapsed='true'] {
+  --rail-width: 80px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  min-height: var(--header-height, 76px);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: block;
+  min-width: 0;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.brand :global(.portal-brand-mark) { gap: 9px; }
+.brand :global(.portal-brand-symbol) { height: 43px; }
+.brand :global(.portal-brand-heading) { gap: 5px; }
+.brand :global(.brand-name-main) { font-size: 20px; }
+.brand :global(.brand-badge-sub) { font-size: 9px; }
+.brand :global(.portal-brand-slogan-text) {
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 22px 14px;
+}
+
+.group {
+  display: grid;
+  gap: 4px;
+}
+
+.group + .group { margin-top: 26px; }
+.groupLabel {
+  margin: 0 0 6px;
+  padding-left: 14px;
+  color: #677d94;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.item,
+.toggle {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  color: #344d69;
+  transition: background-color .15s, color .15s;
+}
+
+.item {
+  width: 100%;
+  min-height: 45px;
+  padding: 9px 14px;
+  gap: 13px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.item svg { flex: none; color: #5d7792; }
+.item:hover, .toggle:hover {
+  background: var(--accent-soft);
+  color: var(--deep);
+}
+
+.item[aria-current='page'] {
+  color: white;
+  background: #0b5cad;
+  font-weight: 650;
+  box-shadow: 0 4px 10px rgb(11 79 156 / 14%);
+}
+
+.item:hover svg, .item[aria-current='page'] svg { color: inherit; }
+
+.footer {
+  flex-shrink: 0;
+  margin-inline: 14px;
+  border-top: 1px solid var(--border);
+  padding-block: 14px max(14px, env(safe-area-inset-bottom));
+}
+
+.footer .item:hover {
+  color: #b42318;
+  background: var(--danger-soft);
+}
+
+.sidebar[data-collapsed='true'] .brandRow,
+.sidebar[data-collapsed='true'] .item {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar[data-collapsed='true'] :global(.portal-brand-typography) { display: none; }
+.sidebar[data-collapsed='true'] .group + .group {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.main {
+  min-width: 0;
+  container: admin-main / inline-size;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.headerInner,
+.content {
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.headerInner {
+  min-height: calc(var(--header-height) - 1px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 12px;
+}
+
+.toggle {
+  flex: 0 0 38px;
+  justify-content: center;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--border);
+}
+
+.heading { flex: 1; min-width: 0; }
+.heading h1 {
+  color: var(--fg);
+  font-weight: 750;
+  font-size: 21px;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+
+.heading p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.content { padding-block: 24px 48px; }
+.content :global(.admin-dashboard) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.content :global(.admin-overview-heading) { flex-shrink: 0; }
+.content :global(.admin-overview-metric:last-child) { padding-right: 0; }
+.content :global(.admin-overview-chart h3) { font-size: 15px; }
+.content :global(.admin-overview-chart p),
+.content :global(.admin-overview-insights span) { font-size: 12px; }
+.content :global(.admin-overview-metric-label) { font-size: 13px; }
+.content :global(.admin-chart-legend) { font-size: 11px; }
+.content :global(.admin-chart-column) { flex-basis: 0; }
+.content :global(.admin-trend-plot svg) { height: auto; max-height: 210px; }
+.content :global(.admin-trend-value) {
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.content :global(.admin-weekday-chart svg) { min-width: min(100%, 470px); }
+.content :global(.admin-toolbar .ant-space),
+.content :global(.admin-toolbar .ant-space-item),
+.content :global(.ant-tabs .ant-space-item) { max-width: 100%; min-width: 0; }
+.content :global(.admin-page-container .ant-card-head-wrapper) {
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 14px;
+}
+.content :global(.admin-page-container .ant-card-head-title) {
+  flex: 1 0 min(100%, 200px);
+  white-space: normal;
+}
+.content :global(.admin-page-container .ant-card-extra) { max-width: 100%; }
+
+@container admin-main (max-width: 1090px) {
+  .content :global(.admin-overview-header) { flex-direction: column; align-items: flex-start; }
+  .content :global(.admin-overview-controls) { justify-content: flex-start; width: 100%; }
+}
+
+@container admin-main (max-width: 990px) {
+  .content :global(.admin-overview-charts) { grid-template-columns: minmax(0, 1fr); }
+  .content :global(.admin-overview-metrics),
+  .content :global(.admin-overview-insights) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .content :global(.admin-overview-metric:nth-child(3)),
+  .content :global(.admin-overview-insights > div:nth-child(3)) { border-left: 0; padding-left: 0; }
+  .content :global(.admin-overview-metric:nth-child(n + 3)) { border-top: 1px solid var(--border); }
+  .content :global(.admin-page-container .ant-card-extra) { margin-inline-start: 0; }
+  .content :global(.admin-page-container .ant-alert) { flex-wrap: wrap; }
+  .content :global(.admin-page-container .ant-alert-section) { flex: 1 0 75%; min-width: 0; }
+  .content :global(.admin-page-container .ant-alert-actions) { margin: 12px 0 0; }
+}
+
+@media (max-width: 960px) {
+  .workspace, .workspace[data-collapsed='true'] {
+    --header-height: 72px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brandRow { padding-inline: 12px; }
+  .headerInner { gap: 12px; }
+  .heading h1 { font-size: 19px; }
+}
+
+@media (max-width: 640px) {
+  .workspace { --gutter: 14px; --header-height: 64px; }
+  .heading h1 { font-size: 17px; }
+  .heading p, .header :global(.user-chip-info), .header :global(.user-chip-chevron) { display: none; }
+  .header :global(.user-chip-button) { padding: 3px; }
+  .content { padding-block: 16px 32px; }
+  .content :global(.admin-dashboard) { gap: 14px; }
+  .content :global(.admin-overview-chart) { padding: 16px; }
+  .content :global(.admin-overview-chart-heading) { flex-wrap: wrap; margin-bottom: 12px; }
+  .content :global(.admin-overview-metric) { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .content :global(.admin-overview-metric-value) { font-size: 18px; }
+  .content :global(.admin-overview-insights strong) { font-size: 14px; }
+  .content :global(.admin-overview-heading) { flex-shrink: 1; }
+  .content :global(.admin-table-card) { padding-inline: 10px; }
+  .content :global(.ant-card .ant-card-head),
+  .content :global(.ant-card .ant-card-body) { padding-inline: 14px; }
+  .content :global(.ant-space-item > .ant-input-affix-wrapper),
+  .content :global(.ant-select),
+  .content :global(.ant-picker) { max-width: 100%; }
+  .content :global(.admin-chart-y-axis) { flex-basis: 22px; }
+  .content :global(.admin-chart-bar) { width: 8px; }
+  .content :global(.admin-chart-xlabel) { font-size: 10px; }
+  .content :global(.admin-overview-controls .ant-segmented-item-label) { padding-inline: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item, .toggle { transition: none; }
+}

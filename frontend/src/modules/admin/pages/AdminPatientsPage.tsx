@@ -48,6 +48,7 @@ import {
   reorderEmergencyContacts,
   type CreatePatientPayload,
   type PatientItem,
+  type PatientListItem,
   type PatientEmergencyContact,
   type UpdatePatientPayload,
 } from '../../../services/adminPatients';
@@ -62,14 +63,25 @@ import {
 export function AdminPatientsPage() {
   const { request } = useAuthSession();
 
-  const [loading, setLoading] = useState(false);
-  const [patients, setPatients] = useState<PatientItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [patients, setPatients] = useState<PatientListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState('');
   const loadSequence = useRef(0);
+  const searchTimer = useRef<number | undefined>(undefined);
+  const detailSequence = useRef(0);
+  const q = searchQuery.trim();
+  const isOnlyDigits = /^\d+$/.test(q);
+  const incompleteQuery =
+    q.length > 0 && (isOnlyDigits ? ![9, 10, 11, 12].includes(q.length) : q.length < 2);
+  const emptyText = incompleteQuery
+    ? 'Nhập ít nhất 2 ký tự tên hoặc đầy đủ số điện thoại, CCCD.'
+    : q
+      ? 'Không tìm thấy bệnh nhân phù hợp.'
+      : 'Chưa có bệnh nhân.';
 
   // Drawer detail state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
@@ -88,7 +100,7 @@ export function AdminPatientsPage() {
   // Status toggle modal state (Tạm khóa / Kích hoạt)
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [statusTargetPatient, setStatusTargetPatient] =
-    useState<PatientItem | null>(null);
+    useState<PatientListItem | null>(null);
   const [deactivateReason, setDeactivateReason] = useState('');
   const [togglingStatus, setTogglingStatus] = useState(false);
 
@@ -125,13 +137,9 @@ export function AdminPatientsPage() {
   }>();
 
   const loadData = useCallback(async () => {
+    window.clearTimeout(searchTimer.current);
     const sequence = ++loadSequence.current;
-    const q = searchQuery.trim();
-    const isOnlyDigits = /^\d+$/.test(q);
-    const hasValidCriteria = isOnlyDigits
-      ? [9, 10, 11, 12].includes(q.length)
-      : q.length >= 2;
-    if (!hasValidCriteria) {
+    if (incompleteQuery) {
       setPatients([]);
       setTotal(0);
       setError('');
@@ -149,6 +157,7 @@ export function AdminPatientsPage() {
         nationalId: isOnlyDigits && [9, 12].includes(q.length) ? q : undefined,
         fullName: !isOnlyDigits && q.length >= 2 ? q : undefined,
       });
+      if (sequence !== loadSequence.current) return;
       const items = res.items ?? [];
       const accountIds = [...new Set(items.map((item) => item.authAccountId).filter((id): id is string => Boolean(id)))];
       const accounts = accountIds.length
@@ -177,29 +186,44 @@ export function AdminPatientsPage() {
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [request, page, pageSize, searchQuery]);
+  }, [request, page, pageSize, q, isOnlyDigits, incompleteQuery]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadData(), 300);
-    return () => window.clearTimeout(timer);
-  }, [loadData]);
+    searchTimer.current = window.setTimeout(() => void loadData(), q ? 300 : 0);
+    return () => {
+      window.clearTimeout(searchTimer.current);
+      ++loadSequence.current;
+    };
+  }, [loadData, q]);
 
-  // Xem chi tiết bệnh nhân
-  const handleOpenDetail = async (record: PatientItem) => {
-    setSelectedPatient(record);
-    setDetailDrawerOpen(true);
+  // Danh sách chỉ có thông tin tóm tắt. Luôn lấy hồ sơ đầy đủ trước khi sửa.
+  const handleOpenDetail = async (record: PatientListItem, edit = false) => {
+    const sequence = ++detailSequence.current;
     try {
       const full = await getPatient(request, record.id);
+      if (sequence !== detailSequence.current) return;
+      if (edit) {
+        openEditModal({ ...full, email: record.email, status: record.status });
+        return;
+      }
       const account = full.authAccountId
         ? await getAdminUser(request, full.authAccountId).catch(() => null)
         : null;
+      if (sequence !== detailSequence.current) return;
       setSelectedPatient({
         ...full,
         email: account?.email ?? null,
         status: full.authAccountId ? account?.status ?? 'UNKNOWN' : 'DRAFT',
       });
+      setDetailDrawerOpen(true);
     } catch {
-      // Giữ nguyên record ban đầu nếu gọi full bị lỗi
+      if (sequence !== detailSequence.current) return;
+      setFeedback({
+        open: true,
+        type: 'error',
+        title: 'Không thể mở hồ sơ bệnh nhân',
+        description: 'Vui lòng tải lại danh sách và thử lại.',
+      });
     }
   };
 
@@ -210,14 +234,14 @@ export function AdminPatientsPage() {
       fullName: record.fullName,
       dateOfBirth: record.dateOfBirth ? dayjs(record.dateOfBirth) : undefined,
       phoneNumber: formatPhoneNumber(record.phoneNumber),
-      nationalId: record.nationalId || record.nationalIdMasked || '',
+      nationalId: record.nationalId || '',
       address: record.address ?? '',
     });
     setEditModalOpen(true);
   };
 
   // Mở modal đổi trạng thái (Tạm khóa / Kích hoạt)
-  const openStatusModal = (record: PatientItem) => {
+  const openStatusModal = (record: PatientListItem) => {
     setStatusTargetPatient(record);
     setDeactivateReason('');
     setStatusModalOpen(true);
@@ -540,7 +564,7 @@ export function AdminPatientsPage() {
       setReorderingContact(false);
     }
   };
-  const columns: ColumnsType<PatientItem> = [
+  const columns: ColumnsType<PatientListItem> = [
     {
       title: 'Bệnh nhân',
       key: 'patient',
@@ -575,7 +599,6 @@ export function AdminPatientsPage() {
                   color: '#1e293b',
                   cursor: 'pointer',
                 }}
-                onClick={() => void handleOpenDetail(record)}
               >
                 {record.fullName}
               </div>
@@ -606,9 +629,9 @@ export function AdminPatientsPage() {
       title: 'Số điện thoại',
       dataIndex: 'phoneNumber',
       key: 'phoneNumber',
-      width: 170,
-      render: (phone?: string) => {
-        const formatted = formatPhoneNumber(phone);
+      width: 150,
+      render: (phone: string | undefined, record) => {
+        const formatted = formatPhoneNumber(phone) || record.phoneNumberMasked;
         return formatted ? (
           <Tag
             color="green"
@@ -642,7 +665,7 @@ export function AdminPatientsPage() {
     {
       title: 'Trạng thái',
       key: 'status',
-      width: 130,
+      width: 120,
       align: 'center',
       render: (_, record) => {
         const rawStatus =
@@ -653,7 +676,7 @@ export function AdminPatientsPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 200,
+      width: 178,
       align: 'center',
       render: (_, record) => {
         const isLocked =
@@ -694,7 +717,7 @@ export function AdminPatientsPage() {
                 <Button
                   type="text"
                   icon={<EditOutlined style={{ color: 'var(--deep)' }} />}
-                  onClick={() => openEditModal(record)}
+                  onClick={() => void handleOpenDetail(record, true)}
                 />
               </Tooltip>
               <Tooltip title="API chưa hỗ trợ xóa hồ sơ bệnh nhân">
@@ -727,15 +750,16 @@ export function AdminPatientsPage() {
               setPage(1);
             }}
             onPressEnter={() => {
-              setPage(1);
-              void loadData();
+              if (page === 1) void loadData();
+              else setPage(1);
             }}
-            style={{ width: 420 }}
+            style={{ width: 'min(420px, calc(100vw - 52px))' }}
             allowClear
           />
           <Button
             icon={<ReloadOutlined />}
             onClick={() => {
+              if (!q && page === 1) void loadData();
               setSearchQuery('');
               setPage(1);
             }}
@@ -760,16 +784,6 @@ export function AdminPatientsPage() {
         </Space>
       </div>
 
-      {!searchQuery.trim() && (
-        <Alert
-          type="info"
-          showIcon
-          title="Nhập họ tên, số điện thoại hoặc CCCD để tra cứu"
-          description="Để bảo vệ dữ liệu cá nhân, hệ thống không tải danh sách toàn bộ bệnh nhân."
-          style={{ marginBottom: 16 }}
-        />
-      )}
-
       {error && (
         <Alert
           type="error"
@@ -783,11 +797,12 @@ export function AdminPatientsPage() {
       {/* Main Patients Table */}
       {(() => {
         return (
-          <Table<PatientItem>
+          <Table<PatientListItem>
             rowKey="id"
             columns={columns}
             dataSource={patients}
             loading={loading}
+            locale={{ emptyText: loading || error ? null : emptyText }}
             size="middle"
             scroll={{ x: 'max-content' }}
             pagination={{
@@ -797,7 +812,7 @@ export function AdminPatientsPage() {
               showSizeChanger: true,
               pageSizeOptions: ['10', '20', '50'],
               onChange: (p, ps) => {
-                setPage(p);
+                setPage(ps === pageSize ? p : 1);
                 setPageSize(ps);
               },
               showTotal: (totalCount) => `Tổng cộng ${totalCount} bệnh nhân`,

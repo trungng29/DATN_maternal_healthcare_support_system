@@ -726,7 +726,8 @@ export function AdminAuditLogsPage() {
               flexWrap: 'wrap',
               alignItems: 'center',
               gap: 12,
-              flex: 1,
+              flex: '1 1 520px',
+              minWidth: 0,
             }}
           >
             <Input
@@ -808,6 +809,7 @@ export function AdminAuditLogsPage() {
         <Table
           rowKey="id"
           columns={columns}
+          scroll={{ x: 1000 }}
           dataSource={logs}
           loading={loading}
           pagination={{

@@ -27,21 +27,6 @@ export interface BasePriceItem {
   version: number;
 }
 
-export interface ServiceCategoryItem {
-  id: string;
-  code: string;
-  slug: string;
-  name: string;
-  description?: string | null;
-  parentId?: string | null;
-  parent?: { id: string; name: string; code: string } | null;
-  status: CatalogStatus;
-  sortOrder: number;
-  servicesCount?: number;
-  childrenCount?: number;
-  isPrimary?: boolean;
-}
-
 export interface CatalogTagItem {
   id: string;
   code: string;
@@ -71,7 +56,6 @@ export interface MedicalServiceItem {
   status: CatalogStatus;
   version: number;
   publishedAt?: string | null;
-  categories: ServiceCategoryItem[];
   tags: CatalogTagItem[];
   prices: BasePriceItem[];
   createdAt?: string;
@@ -96,7 +80,6 @@ export interface ListAdminServicesParams {
   kind?: MedicalServiceKind;
   status?: CatalogStatus;
   specialtyId?: string;
-  category?: string;
   tag?: string;
   bookingEnabled?: boolean;
   page?: number;
@@ -116,8 +99,6 @@ export interface CreateServicePayload {
   durationMinutes?: number;
   bookingEnabled?: boolean;
   doctorRankSelectionPolicy?: DoctorRankSelectionPolicy;
-  primaryCategoryId?: string;
-  categoryIds?: string[];
   tagIds?: string[];
   status?: CatalogStatus;
   initialPriceMinor?: number;
@@ -136,30 +117,8 @@ export interface UpdateServicePayload {
   durationMinutes?: number;
   bookingEnabled?: boolean;
   doctorRankSelectionPolicy?: DoctorRankSelectionPolicy;
-  primaryCategoryId?: string;
-  categoryIds?: string[];
   tagIds?: string[];
   status?: CatalogStatus;
-}
-
-export interface CreateCategoryPayload {
-  code: string;
-  slug?: string;
-  name: string;
-  description?: string;
-  parentId?: string;
-  status?: CatalogStatus;
-  sortOrder?: number;
-}
-
-export interface UpdateCategoryPayload {
-  code?: string;
-  slug?: string;
-  name?: string;
-  description?: string;
-  parentId?: string;
-  status?: CatalogStatus;
-  sortOrder?: number;
 }
 
 export interface CreateTagPayload {
@@ -219,7 +178,6 @@ export async function listAdminServices(
   if (params.kind) query.set('kind', params.kind);
   if (params.status) query.set('status', params.status);
   if (params.specialtyId) query.set('specialtyId', params.specialtyId);
-  if (params.category) query.set('category', params.category);
   if (params.tag) query.set('tag', params.tag);
   if (params.bookingEnabled !== undefined)
     query.set('bookingEnabled', String(params.bookingEnabled));
@@ -351,86 +309,6 @@ export async function cancelPrice(
     },
   );
   return extractData<BasePriceItem>(res);
-}
-
-// -------------------------------------------------------------
-// Nhóm Dịch vụ (Categories)
-// -------------------------------------------------------------
-
-export async function listAdminCategories(
-  request: Requester,
-): Promise<ServiceCategoryItem[]> {
-  const res = await request<{ data: ServiceCategoryItem[] }>(
-    '/api/catalog/admin/categories',
-  );
-  return extractData<ServiceCategoryItem[]>(res) ?? [];
-}
-
-export async function createCategory(
-  request: Requester,
-  payload: CreateCategoryPayload,
-): Promise<ServiceCategoryItem> {
-  const res = await request<{ data: ServiceCategoryItem }>(
-    '/api/catalog/admin/categories',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-  );
-  return extractData<ServiceCategoryItem>(res);
-}
-
-export async function updateCategory(
-  request: Requester,
-  categoryId: string,
-  payload: UpdateCategoryPayload,
-): Promise<ServiceCategoryItem> {
-  const res = await request<{ data: ServiceCategoryItem }>(
-    `/api/catalog/admin/categories/${categoryId}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    },
-  );
-  return extractData<ServiceCategoryItem>(res);
-}
-
-export async function deleteCategory(
-  request: Requester,
-  categoryId: string,
-): Promise<{ success: boolean; message: string }> {
-  return request<{ success: boolean; message: string }>(
-    `/api/catalog/admin/categories/${categoryId}`,
-    {
-      method: 'DELETE',
-    },
-  );
-}
-
-export async function activateCategory(
-  request: Requester,
-  categoryId: string,
-): Promise<ServiceCategoryItem> {
-  const res = await request<{ data: ServiceCategoryItem }>(
-    `/api/catalog/admin/categories/${categoryId}/activate`,
-    {
-      method: 'POST',
-    },
-  );
-  return extractData<ServiceCategoryItem>(res);
-}
-
-export async function deactivateCategory(
-  request: Requester,
-  categoryId: string,
-): Promise<ServiceCategoryItem> {
-  const res = await request<{ data: ServiceCategoryItem }>(
-    `/api/catalog/admin/categories/${categoryId}/deactivate`,
-    {
-      method: 'POST',
-    },
-  );
-  return extractData<ServiceCategoryItem>(res);
 }
 
 // -------------------------------------------------------------

@@ -212,21 +212,25 @@ describe('AdminDoctorsPage', () => {
 });
 
 describe('AdminPatientsPage', () => {
-  const searchSeedPatient = async () => {
-    const input = document.querySelector<HTMLInputElement>(
-      'input[placeholder="Tra cứu theo họ tên, số điện thoại hoặc số CCCD..."]',
-    );
-    if (!input) throw new Error('Patient search input not found');
-    await userEvent.type(input, 'Nguyễn Thị Bích Ngọc');
-    await screen.findByText('Nguyễn Thị Bích Ngọc');
+  const summary = {
+    id: mockPatients[0].id,
+    fullName: mockPatients[0].fullName,
+    phoneNumberMasked: '******2233',
+    nationalIdMasked: '********2345',
   };
+  const searchInput = () => screen.getByPlaceholderText(/Tra cứu theo họ tên/);
 
   beforeEach(() => {
     mockRequest.mockReset();
-    mockRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/api/patients/search')) {
+    mockRequest.mockImplementation((path: string, options?: RequestInit) => {
+      if (path === '/api/patients/search') {
+        const params = JSON.parse(String(options?.body));
+        const filtered = params.fullName || params.phoneNumber || params.nationalId;
         return Promise.resolve({
-          data: { items: mockPatients, total: 1, page: 1, limit: 10 },
+          data: {
+            items: filtered ? mockPatients : [summary],
+            total: filtered ? 1 : 11, page: params.page, limit: params.limit,
+          },
         });
       }
       if (typeof path === 'string' && path.includes('/patients/')) {
@@ -236,18 +240,67 @@ describe('AdminPatientsPage', () => {
     });
   });
 
-  it('renders patients table and search toolbar', async () => {
+  it('loads a masked first page without a filter and refreshes it on demand', async () => {
     render(<AdminPatientsPage />);
 
-    expect(
-      screen.getByText('Nhập họ tên, số điện thoại hoặc CCCD để tra cứu'),
-    ).toBeInTheDocument();
-    expect(mockRequest).not.toHaveBeenCalled();
-    await searchSeedPatient();
-    expect(await screen.findByText('Nguyễn Thị Bích Ngọc')).toBeInTheDocument();
+    expect(await screen.findByText(summary.fullName)).toBeInTheDocument();
+    expect(screen.getByText(summary.phoneNumberMasked)).toBeInTheDocument();
+    expect(screen.getByText(summary.nationalIdMasked)).toBeInTheDocument();
+    expect(screen.getByText('Tổng cộng 11 bệnh nhân')).toBeInTheDocument();
+    expect(screen.getByText('Thêm bệnh nhân')).toBeInTheDocument();
+    expect(mockRequest).toHaveBeenCalledWith('/api/patients/search', {
+      method: 'POST', body: JSON.stringify({ page: 1, limit: 10 }),
+    });
+    await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(2));
+  });
+
+  it('paginates, resets to page one on search and restores the list on clear', async () => {
+    render(<AdminPatientsPage />);
+    await userEvent.click(await screen.findByText('2'));
+    await waitFor(() => expect(mockRequest).toHaveBeenLastCalledWith('/api/patients/search', {
+      method: 'POST', body: JSON.stringify({ page: 2, limit: 10 }),
+    }));
+    await userEvent.type(searchInput(), 'Ngọc{enter}');
+    expect(await screen.findByText('Tổng cộng 1 bệnh nhân')).toBeInTheDocument();
+    expect(mockRequest).toHaveBeenLastCalledWith('/api/patients/search', {
+      method: 'POST', body: JSON.stringify({ page: 1, limit: 10, fullName: 'Ngọc' }),
+    });
     expect(screen.getByText('0935112233')).toBeInTheDocument();
     expect(screen.getByText('001295012345')).toBeInTheDocument();
-    expect(screen.getByText('Thêm bệnh nhân')).toBeInTheDocument();
+    await userEvent.clear(searchInput());
+    expect(await screen.findByText(summary.phoneNumberMasked)).toBeInTheDocument();
+    expect(screen.getByText('Tổng cộng 11 bệnh nhân')).toBeInTheDocument();
+  });
+
+  it('does not browse all patients when a partial number is entered', async () => {
+    render(<AdminPatientsPage />);
+    await screen.findByText(summary.fullName);
+    await userEvent.type(searchInput(), '0935{enter}');
+    expect(await screen.findByText(/Nhập ít nhất 2 ký tự/)).toBeInTheDocument();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
+    expect(await screen.findByText(summary.fullName)).toBeInTheDocument();
+    expect(searchInput()).toHaveValue('');
+  });
+
+  it('distinguishes a failed request from an empty list and allows retry', async () => {
+    mockRequest.mockRejectedValueOnce(new Error('Mất kết nối'));
+    render(<AdminPatientsPage />);
+    expect(await screen.findByText('Mất kết nối')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có bệnh nhân.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
+    expect(await screen.findByText(summary.fullName)).toBeInTheDocument();
+    expect(screen.queryByText('Mất kết nối')).not.toBeInTheDocument();
+  });
+
+  it('fetches the full record before editing a masked row', async () => {
+    render(<AdminPatientsPage />);
+    await screen.findByText(summary.fullName);
+    await userEvent.click(screen.getByRole('button', { name: 'edit' }));
+    expect(await screen.findByDisplayValue(mockPatients[0].phoneNumber)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(mockPatients[0].nationalId!)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(mockPatients[0].address!)).toBeInTheDocument();
   });
 
   it('shows the linked account status returned by the auth service', async () => {
@@ -265,7 +318,6 @@ describe('AdminPatientsPage', () => {
       return Promise.resolve({ data: linked });
     });
     render(<AdminPatientsPage />);
-    await searchSeedPatient();
     expect(await screen.findByText('linked@test.local')).toBeInTheDocument();
     expect(screen.getByText('Tạm khóa')).toBeInTheDocument();
     expect(mockRequest.mock.calls.some(([path]) => String(path).includes('ids=11111111-1111-4111-8111-111111111111'))).toBe(true);
@@ -273,7 +325,6 @@ describe('AdminPatientsPage', () => {
 
   it('opens drawer detail and shows emergency contact table', async () => {
     render(<AdminPatientsPage />);
-    await searchSeedPatient();
     const nameEl = await screen.findByText('Nguyễn Thị Bích Ngọc');
     await userEvent.click(nameEl);
 
@@ -294,7 +345,6 @@ describe('AdminPatientsPage', () => {
 
   it('disables patient deletion when the API has no delete endpoint', async () => {
     render(<AdminPatientsPage />);
-    await searchSeedPatient();
     const nameEl = await screen.findByText('Nguyễn Thị Bích Ngọc');
     await userEvent.click(nameEl);
 

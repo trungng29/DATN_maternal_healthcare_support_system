@@ -102,8 +102,7 @@ export function AdminSystemHealthPage() {
       {/* Top Banner Alert */}
       <Alert
         message={
-          <Space>
-            <ApiOutlined />
+          <Space wrap>
             <Text strong>
               Hạ tầng Vi mô Đa dịch vụ (17 Microservices Cluster)
             </Text>
@@ -232,7 +231,7 @@ export function AdminSystemHealthPage() {
           <Space>
             <ApiOutlined style={{ color: '#0284c7' }} />
             <span>
-              Trạng thái hoạt động 17 Cụm Microservices (Live Probing)
+              Trạng thái dịch vụ
             </span>
           </Space>
         }
@@ -315,6 +314,8 @@ export function AdminSystemHealthPage() {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 6,
                         marginBottom: 8,
                       }}
                     >
@@ -411,7 +412,7 @@ export function AdminSystemHealthPage() {
         title={
           <Space>
             <CloudServerOutlined style={{ color: '#0284c7' }} />
-            <span>Quản lý Sao lưu Dữ liệu (Backup Manager)</span>
+            <span>Sao lưu dữ liệu</span>
           </Space>
         }
         extra={
@@ -426,6 +427,7 @@ export function AdminSystemHealthPage() {
           rowKey="id"
           size="small"
           dataSource={backups}
+          scroll={{ x: 760 }}
           pagination={false}
           columns={[
             {

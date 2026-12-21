@@ -140,7 +140,7 @@ describe('encounter preterm HTTP access, persistence and privacy', () => {
     encounterPretermAssessment: { create: jest.fn() },
   };
   const db = {
-    clinicalEncounter: { findUnique: jest.fn() },
+    clinicalEncounter: { findUnique: jest.fn(), findFirst: jest.fn().mockResolvedValue(null) },
     encounterAssignment: { findFirst: jest.fn() },
     encounterPretermAssessment: { findFirst: jest.fn() },
     $transaction: jest.fn(),
@@ -314,6 +314,16 @@ describe('encounter preterm HTTP access, persistence and privacy', () => {
       .set('Authorization', `Bearer ${token('DOCTOR')}`)
       .send(body)
       .expect(403);
+    expect(model.predict).not.toHaveBeenCalled();
+  });
+  it('enables the first assessment for the assigned doctor on an eligible visit', async () => {
+    saved = null;
+    const res = await request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${token('DOCTOR')}`)
+      .expect(200);
+    expect(gateway.serviceForEncounter).toHaveBeenCalledWith(encounter.appointmentId, id);
+    expect(res.body.data).toMatchObject({ enabled: true, assessment: null });
     expect(model.predict).not.toHaveBeenCalled();
   });
   it('returns the full result only to an assigned doctor, including historical results after disabling the option', async () => {

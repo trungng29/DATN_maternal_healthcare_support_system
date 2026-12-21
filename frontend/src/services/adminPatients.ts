@@ -9,18 +9,22 @@ export interface PatientEmergencyContact {
   priority: number;
 }
 
-export interface PatientItem {
+export interface PatientListItem {
   id: string;
   fullName: string;
-  dateOfBirth: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   phoneNumberMasked?: string;
   email?: string | null;
   status?: 'ACTIVE' | 'LOCKED' | 'DRAFT' | string;
   nationalId?: string | null;
   nationalIdMasked?: string | null;
-  address?: string | null;
   authAccountId?: string | null;
+}
+
+export interface PatientItem extends PatientListItem {
+  dateOfBirth: string;
+  phoneNumber: string;
+  address?: string | null;
   version: number;
   emergencyContacts?: PatientEmergencyContact[];
   createdAt?: string;
@@ -28,7 +32,7 @@ export interface PatientItem {
 }
 
 export interface PatientSearchResult {
-  items: PatientItem[];
+  items: PatientListItem[];
   total: number;
   page: number;
   limit: number;

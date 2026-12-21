@@ -538,6 +538,7 @@ export function AdminSpecialtiesPage() {
         {/* Table */}
         <Table<SpecialtyItem>
           rowKey="id"
+          scroll={{ x: 920 }}
           columns={columns}
           dataSource={filteredSpecialties}
           loading={loading}
@@ -846,6 +847,7 @@ export function AdminSpecialtiesPage() {
             {doctorsInSelectedSpecialty.length > 0 ? (
               <Table<DoctorItem>
                 size="small"
+                scroll={{ x: 'max-content' }}
                 rowKey="id"
                 dataSource={doctorsInSelectedSpecialty}
                 pagination={false}

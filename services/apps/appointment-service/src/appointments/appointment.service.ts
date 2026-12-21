@@ -34,7 +34,6 @@ type Ctx = {
   actorRole?: string;
 };
 const STAFF = ['RECEPTIONIST', 'CLINIC_MANAGER', 'ADMIN'];
-const ONLINE_BOOKING_NOTICE_MS = 4 * 60 * 60 * 1000;
 @Injectable()
 export class AppointmentDomainService {
   private isFutureVisit(startAt: Date): boolean {
@@ -101,9 +100,6 @@ export class AppointmentDomainService {
     const from = new Date(q.from),
       to = new Date(q.to);
     this.interval(from, to);
-    const earliestStart = auth.role === 'PATIENT'
-      ? Date.now() + ONLINE_BOOKING_NOTICE_MS
-      : -Infinity;
     const targetDoctorId = q.doctorId ?? q.requestedDoctorId;
     const targetRankCode = q.rankCode ?? q.requestedRankCode;
     const effectiveRank =
@@ -155,7 +151,7 @@ export class AppointmentDomainService {
       let curr = startAt.getTime();
       const end = endAt.getTime();
       while (curr + durationMs <= end) {
-        if (curr >= earliestStart) {
+        if (auth.role !== 'PATIENT' || curr > Date.now()) {
           slots.push({
             startAt: new Date(curr),
             endAt: new Date(curr + durationMs),
@@ -480,7 +476,7 @@ export class AppointmentDomainService {
     const hash = this.hash({ request: dto, actorAccountId: auth.userId });
     const replay = await this.replay('create-hold', idem, hash);
     if (replay) return replay;
-    this.assertOnlineBookingNotice(start, auth);
+    this.assertFuturePatientSlot(start, auth);
 
     let doctor: any,
       rank = dto.requestedRankCode ?? '';
@@ -701,7 +697,8 @@ export class AppointmentDomainService {
           if (overlap[0] || overlap[1])
             this.fail(409, 'SLOT_NOT_AVAILABLE', 'Slot no longer available');
 
-          this.assertOnlineBookingNotice(start, auth);
+          this.assertFuturePatientSlot(start, auth);
+          const expiresAt = Date.now() + MATCHING_WEIGHTS.SLOT_HOLD_TTL_MS;
           const hold = await tx.slotHold.create({
             data: {
               patientId,
@@ -714,9 +711,9 @@ export class AppointmentDomainService {
               roomName,
               startAt: start,
               endAt: end,
-              expiresAt: new Date(
-                Date.now() + MATCHING_WEIGHTS.SLOT_HOLD_TTL_MS,
-              ),
+              expiresAt: new Date(auth.role === 'PATIENT'
+                ? Math.min(expiresAt, start.getTime())
+                : expiresAt),
             },
           });
           const body = presentHold(hold);
@@ -768,6 +765,7 @@ export class AppointmentDomainService {
     await this.authorizePatient(hold.patientId, auth);
     if (hold.status !== SlotHoldStatus.ACTIVE || hold.expiresAt <= new Date())
       this.fail(409, 'HOLD_EXPIRED', 'Hold expired');
+    this.assertFuturePatientSlot(hold.startAt, auth);
     const eligibility = await this.deps.patientEligibility(hold.patientId, ctx);
     const isEligible =
       eligibility?.eligibleForBooking ??
@@ -808,6 +806,7 @@ export class AppointmentDomainService {
     let createdAppointment: any = null;
     const body = await this.db.$transaction(
       async (tx) => {
+        this.assertFuturePatientSlot(hold.startAt, auth);
         const consumed = await tx.slotHold.updateMany({
           where: {
             id: hold.id,
@@ -1520,9 +1519,9 @@ export class AppointmentDomainService {
     if (!(s < e) || Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()))
       this.fail(400, 'VALIDATION_FAILED', 'Invalid interval');
   }
-  private assertOnlineBookingNotice(start: Date, auth: PublicAuthContext) {
-    if (auth.role === 'PATIENT' && start.getTime() < Date.now() + ONLINE_BOOKING_NOTICE_MS) {
-      this.fail(409, 'BOOKING_NOTICE_REQUIRED', 'Lịch online cần đặt trước ít nhất 4 giờ.');
+  private assertFuturePatientSlot(start: Date, auth: PublicAuthContext) {
+    if (auth.role === 'PATIENT' && start.getTime() <= Date.now()) {
+      this.fail(409, 'BOOKING_NOTICE_REQUIRED', 'Khung giờ này đã bắt đầu. Vui lòng chọn giờ khám khác.');
     }
   }
   private key(v?: string) {

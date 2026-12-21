@@ -37,22 +37,31 @@ export const presentPatient = (
     .map(presentContact),
 });
 
-export const presentSearchPatient = (
-  patient: Pick<
-    Patient,
-    'id' | 'authAccountId' | 'fullName' | 'dateOfBirth' | 'phoneNumber' | 'nationalIdCiphertext'
-  >,
+type PatientSummary = Pick<
+  Patient,
+  'id' | 'authAccountId' | 'fullName' | 'phoneNumber' | 'nationalIdCiphertext'
+>;
+
+export const presentPatientSummary = (
+  patient: PatientSummary,
   crypto: NationalIdCryptoService,
 ) => ({
   id: patient.id,
   authAccountId: patient.authAccountId,
   fullName: patient.fullName,
-  dateOfBirth: patient.dateOfBirth.toISOString().slice(0, 10),
-  phoneNumber: patient.phoneNumber,
   phoneNumberMasked:
     '*'.repeat(Math.max(0, patient.phoneNumber.length - 4)) +
     patient.phoneNumber.slice(-4),
   nationalIdMasked: crypto.maskCiphertext(patient.nationalIdCiphertext),
+});
+
+export const presentSearchPatient = (
+  patient: PatientSummary & Pick<Patient, 'dateOfBirth'>,
+  crypto: NationalIdCryptoService,
+) => ({
+  ...presentPatientSummary(patient, crypto),
+  dateOfBirth: patient.dateOfBirth.toISOString().slice(0, 10),
+  phoneNumber: patient.phoneNumber,
   nationalId: patient.nationalIdCiphertext
     ? crypto.decrypt(patient.nationalIdCiphertext)
     : null,

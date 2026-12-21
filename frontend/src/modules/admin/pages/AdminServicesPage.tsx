@@ -24,7 +24,6 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  ApartmentOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   DeleteOutlined,
@@ -42,33 +41,26 @@ import {
 } from '@ant-design/icons';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import {
-  activateCategory,
   activateService,
   cancelPrice,
   cancelRankSurcharge,
-  createCategory,
   createService,
   createTag,
-  deactivateCategory,
   deactivateService,
-  deleteCategory,
   deleteService,
   deleteTag,
   getAdminService,
-  listAdminCategories,
   listAdminServices,
   listAdminTags,
   listRankSurcharges,
   listServicePrices,
   scheduleBasePrice,
   scheduleRankSurcharge,
-  updateCategory,
   updateService,
   updateTag,
   type BasePriceItem,
   type CatalogStatus,
   type CatalogTagItem,
-  type CreateCategoryPayload,
   type CreateServicePayload,
   type CreateTagPayload,
   type DoctorRankSelectionPolicy,
@@ -77,9 +69,7 @@ import {
   type MedicalServiceKind,
   type ScheduleBasePricePayload,
   type ScheduleRankSurchargePayload,
-  type ServiceCategoryItem,
   type TagGroup,
-  type UpdateCategoryPayload,
   type UpdateServicePayload,
   type UpdateTagPayload,
 } from '../../../services/adminCatalog';
@@ -191,11 +181,11 @@ export function renderPriceStatusTag(
 }
 
 export function AdminServicesPage() {
-  const { request, user } = useAuthSession();
+  const { request } = useAuthSession();
 
   // Tab state
   const [activeTab, setActiveTab] = useState<
-    'services' | 'categories' | 'tags' | 'surcharges'
+    'services' | 'tags' | 'surcharges'
   >('services');
 
   // Specialties list from doctor service
@@ -210,13 +200,8 @@ export function AdminServicesPage() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [kindFilter, setKindFilter] = useState<string | undefined>(undefined);
-  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(
-    undefined,
-  );
-  const [statusFilter, setStatusFilter] = useState<string | undefined>(
-    undefined,
-  );
+  const [kindFilter, setKindFilter] = useState<MedicalServiceKind>();
+  const [statusFilter, setStatusFilter] = useState<CatalogStatus>();
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -259,44 +244,7 @@ export function AdminServicesPage() {
   const [schedulePriceForm] = Form.useForm<ScheduleBasePricePayload>();
 
   // ------------------------------------------------------------------
-  // TAB 2: NHÓM DỊCH VỤ (CATEGORIES)
-  // ------------------------------------------------------------------
-  const [categories, setCategories] = useState<ServiceCategoryItem[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(false);
-  const [categorySearch, setCategorySearch] = useState('');
-  const [categoryPage, setCategoryPage] = useState(1);
-  const [categoryPageSize, setCategoryPageSize] = useState(10);
-
-  const [createCategoryModalOpen, setCreateCategoryModalOpen] = useState(false);
-  const [editCategoryModalOpen, setEditCategoryModalOpen] = useState(false);
-  const [categoryToEdit, setCategoryToEdit] =
-    useState<ServiceCategoryItem | null>(null);
-  const [deleteCategoryModalOpen, setDeleteCategoryModalOpen] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] =
-    useState<ServiceCategoryItem | null>(null);
-  const [submittingCategory, setSubmittingCategory] = useState(false);
-
-  // Modal xác nhận kích hoạt / tạm khóa nhóm dịch vụ
-  const [toggleCategoryModalOpen, setToggleCategoryModalOpen] = useState(false);
-  const [categoryToToggle, setCategoryToToggle] =
-    useState<ServiceCategoryItem | null>(null);
-  const [togglingCategory, setTogglingCategory] = useState(false);
-
-  // Drawer Chi tiết nhóm dịch vụ
-  const [detailCategoryDrawerOpen, setDetailCategoryDrawerOpen] =
-    useState(false);
-  const [selectedCategory, setSelectedCategory] =
-    useState<ServiceCategoryItem | null>(null);
-  const [categoryServices, setCategoryServices] = useState<
-    MedicalServiceItem[]
-  >([]);
-  const [loadingCategoryServices, setLoadingCategoryServices] = useState(false);
-
-  const [createCategoryForm] = Form.useForm<CreateCategoryPayload>();
-  const [editCategoryForm] = Form.useForm<UpdateCategoryPayload>();
-
-  // ------------------------------------------------------------------
-  // TAB 3: THẺ TAGS
+  // TAB 2: THẺ TAGS
   // ------------------------------------------------------------------
   const [tags, setTags] = useState<CatalogTagItem[]>([]);
   const [tagsLoading, setTagsLoading] = useState(false);
@@ -327,7 +275,7 @@ export function AdminServicesPage() {
   const [editTagForm] = Form.useForm<UpdateTagPayload>();
 
   // ------------------------------------------------------------------
-  // TAB 4: HẠNG BÁC SĨ & PHỤ THU HẠNG BÁC SĨ (RANKS & SURCHARGES)
+  // TAB 3: HẠNG BÁC SĨ & PHỤ THU HẠNG BÁC SĨ (RANKS & SURCHARGES)
   // ------------------------------------------------------------------
   const [consultationRanks, setConsultationRanks] = useState<
     ConsultationRankItem[]
@@ -373,21 +321,6 @@ export function AdminServicesPage() {
   // Notification feedback
   const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
 
-  // Tổng số dịch vụ đang hoạt động thực tế trên toàn hệ thống (tính trên toàn DB, không bị giới hạn trang)
-  const [activeServicesTotal, setActiveServicesTotal] = useState<number>(0);
-
-  const loadActiveCount = useCallback(async () => {
-    try {
-      const res = await listAdminServices(request, {
-        status: 'ACTIVE',
-        limit: 1,
-      });
-      setActiveServicesTotal(res.total);
-    } catch {
-      // ignore
-    }
-  }, [request]);
-
   // ------------------------------------------------------------------
   // DATA LOADERS
   // ------------------------------------------------------------------
@@ -398,18 +331,6 @@ export function AdminServicesPage() {
       setSpecialties(res);
     } catch {
       // ignore
-    }
-  }, [request]);
-
-  const loadCategories = useCallback(async () => {
-    setCategoriesLoading(true);
-    try {
-      const data = await listAdminCategories(request);
-      setCategories(data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setCategoriesLoading(false);
     }
   }, [request]);
 
@@ -455,77 +376,46 @@ export function AdminServicesPage() {
     }
   }, [request]);
 
-  const loadServices = useCallback(
-    async (
-      targetPage = page,
-      targetLimit = pageSize,
-      targetSearch = searchQuery,
-      targetCategory = categoryFilter,
-      targetKind = kindFilter,
-      targetStatus = statusFilter,
-    ) => {
-      setServicesLoading(true);
-      setServicesError(null);
-      try {
-        const res = await listAdminServices(request, {
-          q: targetSearch.trim() || undefined,
-          kind: targetKind ? (targetKind as MedicalServiceKind) : undefined,
-          category: targetCategory || undefined,
-          status: targetStatus ? (targetStatus as CatalogStatus) : undefined,
-          page: targetPage,
-          limit: targetLimit,
-        });
-        setServices(res.items);
-        setServicesTotal(res.total);
-        void loadActiveCount();
-      } catch (err) {
-        setServices([]);
-        setServicesTotal(0);
-        setServicesError(err instanceof Error ? err.message : 'Không thể tải danh sách dịch vụ.');
-      } finally {
-        setServicesLoading(false);
-      }
-    },
-    [
-      request,
-      page,
-      pageSize,
-      searchQuery,
-      categoryFilter,
-      kindFilter,
-      statusFilter,
-      loadActiveCount,
-    ],
-  );
+  const loadServices = useCallback(async () => {
+    setServicesLoading(true);
+    setServicesError(null);
+    try {
+      const res = await listAdminServices(request, {
+        q: searchQuery.trim() || undefined,
+        kind: kindFilter,
+        status: statusFilter,
+        page,
+        limit: pageSize,
+      });
+      setServices(res.items);
+      setServicesTotal(res.total);
+    } catch (err) {
+      setServices([]);
+      setServicesTotal(0);
+      setServicesError(err instanceof Error ? err.message : 'Không thể tải danh sách dịch vụ.');
+    } finally {
+      setServicesLoading(false);
+    }
+  }, [request, page, pageSize, searchQuery, kindFilter, statusFilter]);
 
   const handleResetServices = () => {
     setSearchQuery('');
-    setCategoryFilter(undefined);
     setKindFilter(undefined);
     setStatusFilter(undefined);
     setPage(1);
-    void loadServices(1, pageSize, '', undefined, undefined, undefined);
+    if (page === 1 && !searchQuery && !kindFilter && !statusFilter) void loadServices();
   };
 
   useEffect(() => {
     loadSpecialties();
-    loadCategories();
     loadTags();
     loadSurcharges();
     loadRanksAndDoctors();
-    loadActiveCount();
-  }, [
-    loadSpecialties,
-    loadCategories,
-    loadTags,
-    loadSurcharges,
-    loadRanksAndDoctors,
-    loadActiveCount,
-  ]);
+  }, [loadSpecialties, loadTags, loadSurcharges, loadRanksAndDoctors]);
 
   useEffect(() => {
-    loadServices(page, pageSize);
-  }, [loadServices, page, pageSize]);
+    void loadServices();
+  }, [loadServices]);
 
   // Load prices when drawer opens
   const openDetailDrawer = async (svc: MedicalServiceItem) => {
@@ -780,130 +670,6 @@ export function AdminServicesPage() {
     }
   };
 
-  // ------------------------------------------------------------------
-  // CATEGORY ACTIONS
-  // ------------------------------------------------------------------
-
-  const handleCreateCategory = async (values: CreateCategoryPayload) => {
-    setSubmittingCategory(true);
-    try {
-      await createCategory(request, { ...values, status: 'DRAFT' });
-      setFeedback({
-        open: true,
-        type: 'success',
-        title: 'Thêm nhóm dịch vụ thành công!',
-        description: `Nhóm danh mục "${values.name}" (${values.code}) đã được tạo ở trạng thái Bản nháp.`,
-      });
-      setCreateCategoryModalOpen(false);
-      createCategoryForm.resetFields();
-      await loadCategories();
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Có lỗi khi tạo nhóm dịch vụ.';
-      setFeedback({
-        open: true,
-        type: 'error',
-        title: 'Thêm nhóm thất bại!',
-        description: msg,
-      });
-    } finally {
-      setSubmittingCategory(false);
-    }
-  };
-
-  const handleOpenEditCategory = (cat: ServiceCategoryItem) => {
-    setCategoryToEdit(cat);
-    editCategoryForm.setFieldsValue({
-      code: cat.code,
-      name: cat.name,
-      slug: cat.slug,
-      description: cat.description ?? undefined,
-      parentId: cat.parentId ?? undefined,
-      sortOrder: cat.sortOrder,
-    });
-    setEditCategoryModalOpen(true);
-  };
-
-  const handleUpdateCategory = async (values: UpdateCategoryPayload) => {
-    if (!categoryToEdit) return;
-    setSubmittingCategory(true);
-    try {
-      await updateCategory(request, categoryToEdit.id, values);
-      setFeedback({
-        open: true,
-        type: 'success',
-        title: 'Cập nhật nhóm dịch vụ thành công!',
-        description: `Thông tin nhóm "${values.name || categoryToEdit.name}" đã được cập nhật.`,
-      });
-      setEditCategoryModalOpen(false);
-      setCategoryToEdit(null);
-      await loadCategories();
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Có lỗi khi cập nhật nhóm dịch vụ.';
-      setFeedback({
-        open: true,
-        type: 'error',
-        title: 'Cập nhật nhóm thất bại!',
-        description: msg,
-      });
-    } finally {
-      setSubmittingCategory(false);
-    }
-  };
-
-  const handleDeleteCategory = async () => {
-    if (!categoryToDelete) return;
-    setSubmittingCategory(true);
-    const name = categoryToDelete.name;
-    try {
-      await deleteCategory(request, categoryToDelete.id);
-      setFeedback({
-        open: true,
-        type: 'success',
-        title: 'Xóa nhóm dịch vụ thành công!',
-        description: `Nhóm "${name}" đã được xóa khỏi hệ thống.`,
-      });
-      setDeleteCategoryModalOpen(false);
-      setCategoryToDelete(null);
-      await loadCategories();
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Không thể xóa nhóm dịch vụ.';
-      setFeedback({
-        open: true,
-        type: 'error',
-        title: 'Xóa nhóm thất bại!',
-        description: msg,
-      });
-    } finally {
-      setSubmittingCategory(false);
-    }
-  };
-
-  const openDetailCategoryDrawer = async (cat: ServiceCategoryItem) => {
-    setSelectedCategory(cat);
-    setDetailCategoryDrawerOpen(true);
-    setLoadingCategoryServices(true);
-    try {
-      const res = await listAdminServices(request, {
-        category: cat.id,
-        limit: 100,
-      });
-      setCategoryServices(res.items);
-    } catch (err) {
-      console.error(err);
-      // Fallback to local services in state
-      setCategoryServices(
-        services.filter((s) => s.categories?.some((c) => c.id === cat.id)),
-      );
-    } finally {
-      setLoadingCategoryServices(false);
-    }
-  };
-
   const openDetailTagDrawer = async (tag: CatalogTagItem) => {
     setSelectedTag(tag);
     setDetailTagDrawerOpen(true);
@@ -922,51 +688,6 @@ export function AdminServicesPage() {
       );
     } finally {
       setLoadingTagServices(false);
-    }
-  };
-
-  const handleRequestToggleCategoryStatus = (cat: ServiceCategoryItem) => {
-    setCategoryToToggle(cat);
-    setToggleCategoryModalOpen(true);
-  };
-
-  const handleConfirmToggleCategoryStatus = async () => {
-    if (!categoryToToggle) return;
-    setTogglingCategory(true);
-    try {
-      if (categoryToToggle.status === 'ACTIVE') {
-        await deactivateCategory(request, categoryToToggle.id);
-        setFeedback({
-          open: true,
-          type: 'success',
-          title: 'Tạm khóa nhóm thành công!',
-          description: `Nhóm danh mục "${categoryToToggle.name}" đã được chuyển sang tạm khóa.`,
-        });
-      } else {
-        await activateCategory(request, categoryToToggle.id);
-        setFeedback({
-          open: true,
-          type: 'success',
-          title: 'Kích hoạt nhóm thành công!',
-          description: `Nhóm danh mục "${categoryToToggle.name}" đã được kích hoạt hoạt động.`,
-        });
-      }
-      setToggleCategoryModalOpen(false);
-      setCategoryToToggle(null);
-      await loadCategories();
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Không thể đổi trạng thái nhóm dịch vụ.';
-      setFeedback({
-        open: true,
-        type: 'error',
-        title: 'Đổi trạng thái thất bại!',
-        description: msg,
-      });
-    } finally {
-      setTogglingCategory(false);
     }
   };
 
@@ -1273,15 +994,6 @@ export function AdminServicesPage() {
     return result;
   }, [consultationRanks, surcharges]);
 
-  const filteredCategories = useMemo(() => {
-    return categories.filter(
-      (c) =>
-        !categorySearch.trim() ||
-        c.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
-        c.code.toLowerCase().includes(categorySearch.toLowerCase()),
-    );
-  }, [categories, categorySearch]);
-
   const filteredTags = useMemo(() => {
     return tags.filter(
       (t) =>
@@ -1500,114 +1212,7 @@ export function AdminServicesPage() {
     },
   ];
 
-  // 2. Categories Columns
-  const categoryColumns: ColumnsType<ServiceCategoryItem> = [
-    {
-      title: 'Mã nhóm',
-      dataIndex: 'code',
-      key: 'code',
-      width: 160,
-      render: (c: string) => (
-        <span className="admin-code" style={{ fontWeight: 600 }}>
-          {c}
-        </span>
-      ),
-    },
-    {
-      title: 'Tên nhóm danh mục',
-      dataIndex: 'name',
-      key: 'name',
-      render: (text: string, row) => (
-        <Space direction="vertical" size={2}>
-          <span style={{ fontWeight: 600, color: '#1e293b' }}>{text}</span>
-          <span style={{ fontSize: 12, color: '#64748b' }}>/{row.slug}</span>
-        </Space>
-      ),
-    },
-    {
-      title: 'Số dịch vụ',
-      dataIndex: 'servicesCount',
-      key: 'servicesCount',
-      width: 140,
-      align: 'center',
-      render: (count?: number) => (
-        <Tag color="cyan" style={{ borderRadius: 12, padding: '0 10px' }}>
-          {count ?? 0} dịch vụ
-        </Tag>
-      ),
-    },
-    {
-      title: 'Thứ tự',
-      dataIndex: 'sortOrder',
-      key: 'sortOrder',
-      width: 90,
-      align: 'center',
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'status',
-      key: 'status',
-      width: 130,
-      align: 'center',
-      render: (status: CatalogStatus) => <StatusTag status={status} />,
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 150,
-      align: 'center',
-      render: (_, record) => (
-        <Space size={6} onClick={(e) => e.stopPropagation()}>
-          <Tooltip title="Xem chi tiết nhóm">
-            <Button
-              type="text"
-              size="small"
-              icon={<EyeOutlined style={{ color: '#0284c7' }} />}
-              onClick={() => openDetailCategoryDrawer(record)}
-            />
-          </Tooltip>
-          <Tooltip title="Chỉnh sửa">
-            <Button
-              type="text"
-              size="small"
-              icon={<EditOutlined style={{ color: '#0284c7' }} />}
-              onClick={() => handleOpenEditCategory(record)}
-            />
-          </Tooltip>
-          <Tooltip
-            title={record.status === 'ACTIVE' ? 'Tạm khóa' : 'Kích hoạt'}
-          >
-            <Button
-              type="text"
-              size="small"
-              icon={
-                record.status === 'ACTIVE' ? (
-                  <PauseCircleOutlined style={{ color: '#fa8c16' }} />
-                ) : (
-                  <CheckCircleOutlined style={{ color: '#52c41a' }} />
-                )
-              }
-              onClick={() => handleRequestToggleCategoryStatus(record)}
-            />
-          </Tooltip>
-          <Tooltip title="Xóa nhóm">
-            <Button
-              type="text"
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={() => {
-                setCategoryToDelete(record);
-                setDeleteCategoryModalOpen(true);
-              }}
-            />
-          </Tooltip>
-        </Space>
-      ),
-    },
-  ];
-
-  // 3. Tags Columns
+  // 2. Tags Columns
   const tagColumns: ColumnsType<CatalogTagItem> = [
     {
       title: 'Mã tag',
@@ -1924,7 +1529,7 @@ export function AdminServicesPage() {
     }
   };
 
-  // 4. Merged Rank & Surcharge Columns (Danh mục Hạng bác sĩ & Biểu phí phụ thu)
+  // 3. Merged Rank & Surcharge Columns (Danh mục Hạng bác sĩ & Biểu phí phụ thu)
   const mergedRankColumns: ColumnsType<MergedRankItem> = [
     {
       title: 'Mã định danh',
@@ -2220,35 +1825,6 @@ export function AdminServicesPage() {
                 width: 40,
                 height: 40,
                 borderRadius: 8,
-                background: '#ccfbf1',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <ApartmentOutlined style={{ fontSize: 20, color: '#0f766e' }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: '#64748b' }}>
-                Nhóm danh mục
-              </div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: '#0f766e' }}>
-                {categories.length}
-              </div>
-            </div>
-          </Space>
-        </Card>
-
-        <Card
-          size="small"
-          style={{ borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
-        >
-          <Space align="center">
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 8,
                 background: '#f3e8ff',
                 display: 'flex',
                 alignItems: 'center',
@@ -2308,34 +1884,11 @@ export function AdminServicesPage() {
                           setPage(1);
                         }}
                         onPressEnter={() => {
-                          setPage(1);
-                          void loadServices(
-                            1,
-                            pageSize,
-                            searchQuery,
-                            categoryFilter,
-                            kindFilter,
-                            statusFilter,
-                          );
+                          if (page === 1) void loadServices();
+                          else setPage(1);
                         }}
                         style={{ width: 220 }}
                         allowClear
-                      />
-                      <Select
-                        placeholder="Nhóm danh mục chưa hỗ trợ"
-                        value={categoryFilter}
-                        disabled
-                        title="Service Catalog chưa lưu nhóm danh mục"
-                        onChange={(val) => {
-                          setCategoryFilter(val);
-                          setPage(1);
-                        }}
-                        style={{ width: 200 }}
-                        allowClear
-                        options={categories.map((c) => ({
-                          label: c.name,
-                          value: c.code,
-                        }))}
                       />
                       <Select
                         placeholder="Lọc loại hình"
@@ -2413,6 +1966,7 @@ export function AdminServicesPage() {
                   )}
                   <Table
                     columns={serviceColumns}
+                    scroll={{ x: 1020 }}
                     dataSource={services}
                     rowKey="id"
                     loading={servicesLoading}
@@ -2430,90 +1984,6 @@ export function AdminServicesPage() {
                     }}
                     onRow={(record) => ({
                       onClick: () => openDetailDrawer(record),
-                      style: { cursor: 'pointer' },
-                    })}
-                  />
-                </div>
-              ),
-            },
-            {
-              key: 'categories',
-              label: (
-                <span>
-                  <ApartmentOutlined /> Nhóm danh mục ({categories.length})
-                </span>
-              ),
-              children: (
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-                >
-                  <Alert
-                    type="info"
-                    showIcon
-                    title="Nhóm danh mục chưa được hỗ trợ"
-                    description="Danh mục dịch vụ hiện chưa có nơi lưu trữ trong Service Catalog. Bạn vẫn có thể quản lý dịch vụ theo chuyên khoa và thẻ tag."
-                  />
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Space size={10}>
-                      <Input
-                        placeholder="Tìm kiếm nhóm danh mục..."
-                        prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                        value={categorySearch}
-                        onChange={(e) => setCategorySearch(e.target.value)}
-                        style={{ width: 280 }}
-                        allowClear
-                      />
-                      <Button
-                        icon={<ReloadOutlined />}
-                        onClick={() => loadCategories()}
-                      >
-                        Làm mới
-                      </Button>
-                    </Space>
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      disabled
-                      title="Nhóm danh mục chưa có nơi lưu trữ trong Service Catalog"
-                      style={{ background: '#0284c7' }}
-                      onClick={() => {
-                        createCategoryForm.resetFields();
-                        createCategoryForm.setFieldsValue({
-                          status: 'ACTIVE',
-                          sortOrder: categories.length + 1,
-                        });
-                        setCreateCategoryModalOpen(true);
-                      }}
-                    >
-                      Thêm nhóm dịch vụ
-                    </Button>
-                  </div>
-
-                  <Table
-                    columns={categoryColumns}
-                    dataSource={filteredCategories}
-                    rowKey="id"
-                    loading={categoriesLoading}
-                    pagination={{
-                      current: categoryPage,
-                      pageSize: categoryPageSize,
-                      total: filteredCategories.length,
-                      showSizeChanger: true,
-                      pageSizeOptions: ['10', '20', '50'],
-                      showTotal: (tot) => `Tổng cộng ${tot} nhóm danh mục`,
-                      onChange: (newPage, newPageSize) => {
-                        setCategoryPage(newPage);
-                        setCategoryPageSize(newPageSize);
-                      },
-                    }}
-                    onRow={(record) => ({
-                      onClick: () => openDetailCategoryDrawer(record),
                       style: { cursor: 'pointer' },
                     })}
                   />
@@ -2577,6 +2047,7 @@ export function AdminServicesPage() {
 
                   <Table
                     columns={tagColumns}
+                    scroll={{ x: 860 }}
                     dataSource={filteredTags}
                     rowKey="id"
                     loading={tagsLoading}
@@ -2679,6 +2150,7 @@ export function AdminServicesPage() {
                   {/* BẢNG GỘP DUY NHẤT */}
                   <Table<MergedRankItem>
                     columns={mergedRankColumns}
+                    scroll={{ x: 1060 }}
                     dataSource={filteredMergedRanks}
                     rowKey="code"
                     loading={ranksLoading || surchargesLoading}
@@ -2803,15 +2275,6 @@ export function AdminServicesPage() {
                   }
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Nhóm danh mục" span={2}>
-                <Space wrap>
-                  {(selectedService.categories || []).map((c) => (
-                    <Tag key={c.id} color="cyan">
-                      {c.name}
-                    </Tag>
-                  ))}
-                </Space>
-              </Descriptions.Item>
               <Descriptions.Item label="Thẻ tag" span={2}>
                 <Space wrap>
                   {selectedService.tags && selectedService.tags.length > 0 ? (
@@ -2892,178 +2355,6 @@ export function AdminServicesPage() {
                 loading={loadingPrices}
                 pagination={false}
                 size="small"
-              />
-            </div>
-          </div>
-        ) : null}
-      </Drawer>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* DRAWER: CHI TIẾT NHÓM DANH MỤC                                    */}
-      {/* ------------------------------------------------------------------ */}
-      <Drawer
-        title={
-          selectedCategory ? (
-            <Space>
-              <ApartmentOutlined style={{ color: '#0284c7' }} />
-              <span>{selectedCategory.name}</span>
-            </Space>
-          ) : (
-            'Chi tiết nhóm danh mục'
-          )
-        }
-        open={detailCategoryDrawerOpen}
-        onClose={() => setDetailCategoryDrawerOpen(false)}
-        width={680}
-        extra={
-          selectedCategory ? (
-            <Space>
-              <Button
-                type="primary"
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => {
-                  setDetailCategoryDrawerOpen(false);
-                  handleOpenEditCategory(selectedCategory);
-                }}
-              >
-                Chỉnh sửa
-              </Button>
-            </Space>
-          ) : null
-        }
-      >
-        {selectedCategory ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Mã nhóm" span={1}>
-                <span
-                  className="admin-code"
-                  style={{ fontWeight: 600, color: '#0284c7' }}
-                >
-                  {selectedCategory.code}
-                </span>
-              </Descriptions.Item>
-              <Descriptions.Item label="Trạng thái" span={1}>
-                <StatusTag status={selectedCategory.status} />
-              </Descriptions.Item>
-              <Descriptions.Item label="Tên nhóm danh mục" span={2}>
-                <span style={{ fontWeight: 600 }}>{selectedCategory.name}</span>
-              </Descriptions.Item>
-              <Descriptions.Item label="Đường dẫn (Slug)" span={1}>
-                <span style={{ color: '#64748b' }}>
-                  /{selectedCategory.slug}
-                </span>
-              </Descriptions.Item>
-              <Descriptions.Item label="Thứ tự hiển thị" span={1}>
-                <span style={{ fontWeight: 600 }}>
-                  {selectedCategory.sortOrder}
-                </span>
-              </Descriptions.Item>
-              <Descriptions.Item label="Mô tả" span={2}>
-                {selectedCategory.description ? (
-                  <span style={{ color: '#475569' }}>
-                    {selectedCategory.description}
-                  </span>
-                ) : (
-                  <span style={{ color: '#94a3b8' }}>
-                    Chưa có mô tả chi tiết
-                  </span>
-                )}
-              </Descriptions.Item>
-            </Descriptions>
-
-            <Divider style={{ margin: '8px 0' }} />
-
-            {/* Danh sách các dịch vụ thuộc nhóm này */}
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 12,
-                }}
-              >
-                <Title level={5} style={{ margin: 0 }}>
-                  <MedicineBoxOutlined
-                    style={{ color: '#0284c7', marginRight: 6 }}
-                  />
-                  Danh sách dịch vụ y tế thuộc nhóm ({categoryServices.length})
-                </Title>
-              </div>
-
-              <Table
-                dataSource={categoryServices}
-                rowKey="id"
-                loading={loadingCategoryServices}
-                pagination={{ pageSize: 5, size: 'small' }}
-                size="small"
-                columns={[
-                  {
-                    title: 'Mã DV',
-                    dataIndex: 'code',
-                    key: 'code',
-                    width: 110,
-                    render: (c: string) => (
-                      <span className="admin-code">{c}</span>
-                    ),
-                  },
-                  {
-                    title: 'Tên dịch vụ',
-                    dataIndex: 'name',
-                    key: 'name',
-                    render: (text: string, row: MedicalServiceItem) => (
-                      <Space direction="vertical" size={2}>
-                        <span
-                          style={{
-                            fontWeight: 600,
-                            color: '#0284c7',
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => {
-                            setDetailCategoryDrawerOpen(false);
-                            openDetailDrawer(row);
-                          }}
-                        >
-                          {text}
-                        </span>
-                        <span style={{ fontSize: 11, color: '#64748b' }}>
-                          {KIND_CONFIG[row.kind]?.label || row.kind}
-                        </span>
-                      </Space>
-                    ),
-                  },
-                  {
-                    title: 'Trạng thái',
-                    dataIndex: 'status',
-                    key: 'status',
-                    width: 110,
-                    align: 'center',
-                    render: (status: CatalogStatus) => (
-                      <StatusTag status={status} />
-                    ),
-                  },
-                  {
-                    title: 'Thao tác',
-                    key: 'action',
-                    width: 80,
-                    align: 'center',
-                    render: (_, row: MedicalServiceItem) => (
-                      <Tooltip title="Xem chi tiết dịch vụ">
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<EyeOutlined style={{ color: '#0284c7' }} />}
-                          onClick={() => {
-                            setDetailCategoryDrawerOpen(false);
-                            openDetailDrawer(row);
-                          }}
-                        />
-                      </Tooltip>
-                    ),
-                  },
-                ]}
               />
             </div>
           </div>
@@ -3846,237 +3137,6 @@ export function AdminServicesPage() {
         <p style={{ color: '#64748b', fontSize: 13 }}>
           Chỉ bản nháp chưa từng công bố mới được xóa. Dịch vụ đã công bố cần
           được tạm khóa để giữ lịch sử khám bệnh và thanh toán.
-        </p>
-      </Modal>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* MODAL: THÊM / SỬA NHÓM DỊCH VỤ (CATEGORIES)                       */}
-      {/* ------------------------------------------------------------------ */}
-      {/* ------------------------------------------------------------------ */}
-      {/* MODAL: THÊM NHÓM DỊCH VỤ (CATEGORIES)                             */}
-      {/* ------------------------------------------------------------------ */}
-      <Modal
-        title="Thêm mới nhóm dịch vụ"
-        open={createCategoryModalOpen}
-        onCancel={() => setCreateCategoryModalOpen(false)}
-        onOk={() => createCategoryForm.submit()}
-        confirmLoading={submittingCategory}
-        okText="Thêm nhóm"
-        cancelText="Hủy"
-        width={580}
-        okButtonProps={{ style: { background: '#0284c7' } }}
-        destroyOnClose
-      >
-        <Form
-          form={createCategoryForm}
-          layout="vertical"
-          onFinish={handleCreateCategory}
-          style={{ marginTop: 16 }}
-        >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '0 16px',
-            }}
-          >
-            <Form.Item
-              name="code"
-              label="Mã nhóm danh mục"
-              rules={[{ required: true, message: 'Vui lòng nhập mã' }]}
-            >
-              <Input
-                placeholder="VD: KHAM_THAI, SIEU_AM"
-                style={{ textTransform: 'uppercase' }}
-              />
-            </Form.Item>
-
-            <Form.Item
-              name="name"
-              label="Tên nhóm danh mục"
-              rules={[{ required: true, message: 'Vui lòng nhập tên' }]}
-            >
-              <Input placeholder="VD: Khám thai & Quản lý thai kỳ" />
-            </Form.Item>
-
-            <Form.Item name="slug" label="Đường dẫn (Slug)">
-              <Input placeholder="Tự sinh nếu để trống" />
-            </Form.Item>
-
-            <Form.Item name="sortOrder" label="Thứ tự hiển thị">
-              <InputNumber style={{ width: '100%' }} min={0} />
-            </Form.Item>
-          </div>
-
-          <Form.Item name="description" label="Mô tả nhóm dịch vụ">
-            <Input.TextArea
-              rows={3}
-              placeholder="Mô tả chi tiết nhóm dịch vụ..."
-            />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* MODAL: SỬA NHÓM DỊCH VỤ                                            */}
-      {/* ------------------------------------------------------------------ */}
-      <Modal
-        title="Chỉnh sửa nhóm dịch vụ"
-        open={editCategoryModalOpen}
-        onCancel={() => {
-          setEditCategoryModalOpen(false);
-          setCategoryToEdit(null);
-        }}
-        onOk={() => editCategoryForm.submit()}
-        confirmLoading={submittingCategory}
-        okText="Lưu thay đổi"
-        cancelText="Hủy"
-        width={580}
-        okButtonProps={{ style: { background: '#0284c7' } }}
-        destroyOnClose
-      >
-        <Form
-          form={editCategoryForm}
-          layout="vertical"
-          onFinish={handleUpdateCategory}
-          style={{ marginTop: 16 }}
-        >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '0 16px',
-            }}
-          >
-            <Form.Item
-              name="code"
-              label="Mã nhóm danh mục"
-              rules={[{ required: true, message: 'Vui lòng nhập mã' }]}
-            >
-              <Input style={{ textTransform: 'uppercase' }} />
-            </Form.Item>
-
-            <Form.Item
-              name="name"
-              label="Tên nhóm danh mục"
-              rules={[{ required: true, message: 'Vui lòng nhập tên' }]}
-            >
-              <Input />
-            </Form.Item>
-
-            <Form.Item name="slug" label="Đường dẫn (Slug)">
-              <Input />
-            </Form.Item>
-
-            <Form.Item name="sortOrder" label="Thứ tự hiển thị">
-              <InputNumber style={{ width: '100%' }} min={0} />
-            </Form.Item>
-          </div>
-
-          <Form.Item name="description" label="Mô tả nhóm dịch vụ">
-            <Input.TextArea rows={3} />
-          </Form.Item>
-        </Form>
-      </Modal>
-      {/* ------------------------------------------------------------------ */}
-      {/* MODAL: XÁC NHẬN KÍCH HOẠT / TẠM KHÓA NHÓM DỊCH VỤ                 */}
-      {/* ------------------------------------------------------------------ */}
-      <Modal
-        title={
-          <Space>
-            {categoryToToggle?.status === 'ACTIVE' ? (
-              <PauseCircleOutlined style={{ color: '#fa8c16' }} />
-            ) : (
-              <CheckCircleOutlined style={{ color: '#52c41a' }} />
-            )}
-            <span>
-              {categoryToToggle?.status === 'ACTIVE'
-                ? 'Xác nhận tạm khóa nhóm danh mục'
-                : 'Xác nhận kích hoạt nhóm danh mục'}
-            </span>
-          </Space>
-        }
-        open={toggleCategoryModalOpen}
-        centered
-        onCancel={() => {
-          if (!togglingCategory) {
-            setToggleCategoryModalOpen(false);
-            setCategoryToToggle(null);
-          }
-        }}
-        footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-            <Button
-              type="primary"
-              style={
-                categoryToToggle?.status === 'ACTIVE'
-                  ? { backgroundColor: '#fa8c16', borderColor: '#fa8c16' }
-                  : { backgroundColor: '#52c41a', borderColor: '#52c41a' }
-              }
-              loading={togglingCategory}
-              disabled={togglingCategory}
-              onClick={handleConfirmToggleCategoryStatus}
-            >
-              {categoryToToggle?.status === 'ACTIVE'
-                ? 'Xác nhận tạm khóa'
-                : 'Kích hoạt'}
-            </Button>
-            <Button
-              disabled={togglingCategory}
-              onClick={() => {
-                setToggleCategoryModalOpen(false);
-                setCategoryToToggle(null);
-              }}
-            >
-              Hủy
-            </Button>
-          </div>
-        }
-        destroyOnClose
-      >
-        <div style={{ padding: '8px 0' }}>
-          <p style={{ margin: '0 0 12px', fontSize: 14 }}>
-            {categoryToToggle?.status === 'ACTIVE' ? (
-              <>
-                Bạn có chắc chắn muốn tạm khóa nhóm danh mục{' '}
-                <strong>{categoryToToggle?.name}</strong> không?
-              </>
-            ) : (
-              <>
-                Bạn có chắc chắn muốn kích hoạt nhóm danh mục{' '}
-                <strong>{categoryToToggle?.name}</strong> không?
-              </>
-            )}
-          </p>
-          <p style={{ margin: '0', fontSize: 13, color: 'var(--muted)' }}>
-            {categoryToToggle?.status === 'ACTIVE'
-              ? 'Khi bị tạm khóa, nhóm danh mục này sẽ tạm thời bị ẩn khỏi danh sách lựa chọn của người dùng.'
-              : 'Sau khi kích hoạt, nhóm danh mục sẽ hiển thị và hoạt động bình thường.'}
-          </p>
-        </div>
-      </Modal>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* MODAL: XÓA NHÓM DỊCH VỤ                                            */}
-      {/* ------------------------------------------------------------------ */}
-      <Modal
-        title="Xác nhận xóa nhóm dịch vụ"
-        open={deleteCategoryModalOpen}
-        centered
-        onCancel={() => setDeleteCategoryModalOpen(false)}
-        onOk={handleDeleteCategory}
-        confirmLoading={submittingCategory}
-        okText="Xóa nhóm"
-        cancelText="Hủy"
-        okButtonProps={{ danger: true }}
-      >
-        <p>
-          Bạn có chắc chắn muốn xóa nhóm danh mục{' '}
-          <strong>{categoryToDelete?.name}</strong>?
-        </p>
-        <p style={{ color: '#ef4444', fontSize: 13 }}>
-          * Nhóm danh mục chỉ có thể xóa khi không còn dịch vụ nào trực thuộc và
-          không chứa nhóm con.
         </p>
       </Modal>
 

@@ -9,15 +9,20 @@ const formatRevenue = (value: number) => {
   return formatCount(value);
 };
 
+// Keep a full week visible, but leave room to scroll through longer periods.
+function plotMinWidth(buckets: DashboardBucket[]) {
+  return buckets.length * (buckets.some(item => item.label.length > 8) ? 104 : 42);
+}
+
 function TrendChart({ buckets, type }: { buckets: DashboardBucket[]; type: 'revenue' | 'average' }) {
-  const width = Math.max(470, buckets.length * 76);
+  const width = Math.max(420, plotMinWidth(buckets) + 80);
   const height = 174;
   const bottom = 146;
   const values = buckets.map((item) => type === 'revenue'
     ? item.collected
     : item.transactions ? item.collected / item.transactions : null);
   const max = Math.max(1, ...values.map((value) => value ?? 0));
-  const x = (index: number) => buckets.length === 1 ? (width + 36) / 2 : 54 + index * (width - 80) / (buckets.length - 1);
+  const x = (index: number) => 52 + (index + 0.5) * (width - 64) / buckets.length;
   const y = (value: number) => bottom - value / max * 104;
   const points = values.map((value, index) => ({ value, x: x(index), y: y(value ?? 0) }));
   const line = type === 'revenue' ? points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ') : '';
@@ -25,10 +30,10 @@ function TrendChart({ buckets, type }: { buckets: DashboardBucket[]; type: 'reve
   const label = type === 'revenue' ? 'Đường xu hướng doanh thu đã thu' : 'Giá trị trung bình của các giao dịch thanh toán';
 
   return <div className="admin-chart-scroll">
-    <div className="admin-trend-plot" style={{ minWidth: width }}>
+    <div className="admin-trend-plot" style={{ minWidth: plotMinWidth(buckets) }}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
         {[0, 0.5, 1].map((fraction) => <g key={fraction}>
-          <line x1="52" x2={width - 24} y1={y(max * fraction)} y2={y(max * fraction)} className={fraction === 0 ? 'admin-trend-axis' : 'admin-trend-grid'} />
+          <line x1="52" x2={width - 12} y1={y(max * fraction)} y2={y(max * fraction)} className={fraction === 0 ? 'admin-trend-axis' : 'admin-trend-grid'} />
           <text x="45" y={y(max * fraction) + 4} textAnchor="end" className="admin-trend-tick">{formatRevenue(max * fraction)}</text>
         </g>)}
         {type === 'revenue' && <>
@@ -42,8 +47,12 @@ function TrendChart({ buckets, type }: { buckets: DashboardBucket[]; type: 'reve
           </circle>
           <text x={point.x} y={Math.max(23, point.y - 9)} textAnchor="middle" className="admin-trend-value">{formatRevenue(point.value)}</text>
         </g>)}
+        {buckets.map((item, index) => (
+          <text key={item.fromDate} x={x(index)} y="168" textAnchor="middle" className="admin-trend-tick">
+            {item.label}
+          </text>
+        ))}
       </svg>
-      <div className="admin-trend-labels">{buckets.map((item) => <span key={item.fromDate} title={item.label}>{item.label}</span>)}</div>
     </div>
   </div>;
 }
@@ -97,7 +106,7 @@ export function DashboardCharts({ buckets, weekdayBookings, activeBookingDays }:
           <div className="admin-chart-y-axis" aria-label="Trục Y: số sự kiện">
             <span>{formatCount(maxCount)}</span><span>{formatAverage(maxCount / 2)}</span><span>0</span>
           </div>
-          <div className="admin-chart-scroll"><div className="admin-chart-columns" style={{ minWidth: `${Math.max(470, buckets.length * 76)}px` }}>
+          <div className="admin-chart-scroll"><div className="admin-chart-columns" style={{ minWidth: plotMinWidth(buckets) }}>
           {buckets.map((item) => (
             <div className="admin-chart-column" key={item.fromDate}>
               <div className="admin-chart-bars">
