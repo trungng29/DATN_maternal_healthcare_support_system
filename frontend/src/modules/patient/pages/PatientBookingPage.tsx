@@ -61,8 +61,7 @@ import '../../../styles/patient-booking.css';
 import { ApiError } from '../../../services/api';
 import { toVietnamDateString } from '../utils/pregnancyHero';
 
-const BOOKING_NOTICE_HOURS = 4;
-const BOOKING_NOTICE_MS = BOOKING_NOTICE_HOURS * 60 * 60 * 1000;
+const SLOT_STARTED_MESSAGE = 'Khung giờ này đã bắt đầu. Vui lòng chọn giờ khám khác.';
 const VIETNAM_TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
@@ -221,10 +220,7 @@ export function PatientBookingPage() {
   );
   const [selectedDoctorId, setSelectedDoctorId] =
     useState<string>(queryDoctorId);
-  const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<
-    number | null
-  >(null);
-  const [holdExpired, setHoldExpired] = useState(false);
+  const [selectionExpiresAt, setSelectionExpiresAt] = useState<number | null>(null);
 
   const [pickedDate, setPickedDate] = useState('');
   const [bookingNow, setBookingNow] = useState(Date.now);
@@ -512,20 +508,18 @@ export function PatientBookingPage() {
   }, [selectedService, selectedDoctorSurcharge]);
 
   useEffect(() => {
-    if (currentStep !== 2) return;
+    if (currentStep !== 2 && currentStep !== 3) return;
     const refreshClock = () => setBookingNow(Date.now());
     refreshClock();
-    const timer = window.setInterval(refreshClock, 15_000);
+    const timer = window.setInterval(refreshClock, selectedSlot ? 1_000 : 15_000);
     window.addEventListener('focus', refreshClock);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', refreshClock);
     };
-  }, [currentStep]);
+  }, [currentStep, selectedSlot]);
 
   const today = useMemo(() => toVietnamDateString(bookingNow), [bookingNow]);
-  const earliestStart = bookingNow + BOOKING_NOTICE_MS;
-  const earliestDate = useMemo(() => toVietnamDateString(earliestStart), [earliestStart]);
   const dateOptions = useMemo(() => {
     const vietnamMidnight = Date.parse(`${today}T00:00:00+07:00`);
     return Array.from({ length: 15 }, (_, offset) => {
@@ -542,7 +536,7 @@ export function PatientBookingPage() {
   const tomorrow = dateOptions[1].dateStr;
   const requestedDoctorId = doctorMode === 'DOCTOR' ? selectedDoctorId || undefined : undefined;
   const todayLookupKey = JSON.stringify([today, selectedServiceId, doctorMode, requestedDoctorId]);
-  const todayUnavailable = earliestDate !== today || unavailableTodayFor === todayLookupKey;
+  const todayUnavailable = unavailableTodayFor === todayLookupKey;
   const selectedDate = dateOptions.some(day => day.dateStr === pickedDate) && !(pickedDate === today && todayUnavailable)
     ? pickedDate
     : todayUnavailable ? tomorrow : today;
@@ -552,20 +546,19 @@ export function PatientBookingPage() {
   const loadingSlots = canLoadSlots && !loadedSlots;
   const slotsError = loadedSlots?.slots === null;
   const availableSlots = useMemo(() => (loadedSlots?.slots ?? []).filter(slot => (
-    Date.parse(slot.startAt) >= earliestStart && (selectedDate !== today || hasSlotCapacity(slot))
-  )), [loadedSlots, earliestStart, selectedDate, today]);
+    Date.parse(slot.startAt) > bookingNow && (selectedDate !== today || hasSlotCapacity(slot))
+  )), [loadedSlots, bookingNow, selectedDate, today]);
 
   useEffect(() => {
-    if (selectedDate === today && loadedSlots?.slots && availableSlots.length === 0) {
+    if (currentStep === 2 && selectedDate === today && loadedSlots?.slots && availableSlots.length === 0) {
       setUnavailableTodayFor(todayLookupKey);
     }
-  }, [availableSlots.length, loadedSlots, selectedDate, today, todayLookupKey]);
+  }, [currentStep, availableSlots.length, loadedSlots, selectedDate, today, todayLookupKey]);
 
   // 5. Tải danh sách Slots khi chọn Dịch vụ, Bác sĩ/Chế độ và Ngày
   useEffect(() => {
     setSelectedSlot(null);
-    setHoldSecondsRemaining(null);
-    setHoldExpired(false);
+    setSelectionExpiresAt(null);
     setSlotResult(null);
     if (!canLoadSlots) return;
 
@@ -603,20 +596,10 @@ export function PatientBookingPage() {
     slotLookupKey,
   ]);
 
-  // Đếm ngược 5 phút (300 giây) khi chọn slot
-  useEffect(() => {
-    if (!selectedSlot || holdSecondsRemaining === null) return;
-    if (holdSecondsRemaining <= 0) {
-      setHoldExpired(true);
-      return;
-    }
-    const timer = setInterval(() => {
-      setHoldSecondsRemaining((prev) =>
-        prev !== null && prev > 0 ? prev - 1 : 0,
-      );
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [selectedSlot, holdSecondsRemaining]);
+  // Thời gian xác nhận kết thúc sau 5 phút hoặc ngay khi đến giờ khám.
+  const holdSecondsRemaining = selectionExpiresAt === null
+    ? null : Math.max(0, Math.ceil((selectionExpiresAt - bookingNow) / 1000));
+  const holdExpired = holdSecondsRemaining === 0;
 
   const formattedHoldTimer = useMemo(() => {
     if (holdSecondsRemaining === null || holdSecondsRemaining <= 0) return null;
@@ -634,12 +617,18 @@ export function PatientBookingPage() {
     return availableSlots.filter(slot => VIETNAM_TIME.format(new Date(slot.startAt)) >= '12:00');
   }, [availableSlots]);
 
-  const selectedSlotTooSoon = selectedSlot !== null && Date.parse(selectedSlot.startAt) < earliestStart;
+  const selectedSlotStarted = selectedSlot !== null && Date.parse(selectedSlot.startAt) <= bookingNow;
 
   const handleSelectSlot = (slot: BookableSlot) => {
+    const now = Date.now();
+    const start = Date.parse(slot.startAt);
+    setBookingNow(now);
+    if (start <= now) {
+      setSubmitError(SLOT_STARTED_MESSAGE);
+      return;
+    }
     setSelectedSlot(slot);
-    setHoldSecondsRemaining(300); // 5 phút
-    setHoldExpired(false);
+    setSelectionExpiresAt(Math.min(now + 5 * 60_000, start));
     setSubmitError(null);
   };
 
@@ -763,14 +752,12 @@ export function PatientBookingPage() {
       setSubmitError('Vui lòng chọn một khung giờ khám còn trống.');
       return;
     }
-    if (holdExpired) {
-      setSubmitError(
-        'Thời gian xác nhận lựa chọn đã hết hạn. Vui lòng chọn lại khung giờ khám.',
-      );
-      return;
-    }
-    if (Date.parse(selectedSlot.startAt) < Date.now() + BOOKING_NOTICE_MS) {
+    if (selectionExpiresAt === null || selectionExpiresAt <= Date.now()) {
       setBookingNow(Date.now());
+      setSubmitError(
+        Date.parse(selectedSlot.startAt) <= Date.now() ? SLOT_STARTED_MESSAGE
+          : 'Thời gian xác nhận lựa chọn đã hết hạn. Vui lòng chọn lại khung giờ khám.',
+      );
       return;
     }
     setSubmitError(null);
@@ -843,9 +830,11 @@ export function PatientBookingPage() {
       return;
     }
 
-    if (holdExpired) {
+    if (selectionExpiresAt === null || selectionExpiresAt <= Date.now()) {
+      setBookingNow(Date.now());
       setSubmitError(
-        'Thời gian xác nhận lựa chọn đã hết hạn. Vui lòng quay lại bước 2 chọn lại khung giờ.',
+        Date.parse(selectedSlot.startAt) <= Date.now() ? SLOT_STARTED_MESSAGE
+          : 'Thời gian xác nhận lựa chọn đã hết hạn. Vui lòng quay lại bước 2 chọn lại khung giờ.',
       );
       setIsSubmitting(false);
       return;
@@ -892,12 +881,12 @@ export function PatientBookingPage() {
     } catch (err: any) {
       setIsSubmitting(false);
       if (err instanceof ApiError && ['SLOT_NOT_AVAILABLE', 'HOLD_EXPIRED', 'BOOKING_NOTICE_REQUIRED'].includes(err.code || '')) {
-        setSelectedSlot(null); setHoldSecondsRemaining(null); setHoldExpired(false);
+        setSelectedSlot(null); setSelectionExpiresAt(null);
         setBookingNow(Date.now());
         setSlotsRetry(value => value + 1);
         setCurrentStep(2);
         setSubmitError(err.code === 'BOOKING_NOTICE_REQUIRED'
-          ? 'Khung giờ này không còn đủ 4 giờ để đặt online. Vui lòng chọn một giờ khác.'
+          ? SLOT_STARTED_MESSAGE
           : 'Khung giờ vừa chọn không còn khả dụng hoặc đã hết hạn. Vui lòng chọn lại giờ trống trước khi xác nhận.');
         scrollToTop();
         return;
@@ -1586,7 +1575,7 @@ export function PatientBookingPage() {
                     <div className="pb-booking-callout pb-booking-callout--rule" id="pb-booking-rule">
                       <Clock size={18} aria-hidden="true" />
                       <div>
-                        <strong>Đặt online trước ít nhất {BOOKING_NOTICE_HOURS} giờ</strong>
+                        <strong>Bạn có thể đặt lịch hôm nay nếu còn khung giờ trống.</strong>
                         <span>Giờ hiển thị theo giờ Việt Nam.</span>
                       </div>
                     </div>
@@ -1904,16 +1893,16 @@ export function PatientBookingPage() {
                         </div>
                       )}
 
-                    {currentStep === 2 && selectedSlot && holdExpired && (
+                    {currentStep === 2 && selectedSlot && holdExpired && !selectedSlotStarted && (
                       <div className="pb-hold-sidebar-expired">
                         ⚠️ <strong>Hết thời gian xác nhận:</strong> Thời gian xác nhận 5
                         phút đã kết thúc. Vui lòng bấm chọn lại khung giờ khám.
                       </div>
                     )}
 
-                    {currentStep === 2 && selectedSlotTooSoon && (
+                    {currentStep === 2 && selectedSlotStarted && (
                       <p className="pb-booking-notice" role="status">
-                        Khung giờ đã chọn không còn đủ {BOOKING_NOTICE_HOURS} giờ để đặt online. Vui lòng chọn giờ khác.
+                        {SLOT_STARTED_MESSAGE}
                       </p>
                     )}
 
@@ -1935,7 +1924,7 @@ export function PatientBookingPage() {
                             type="button"
                             className="pb-btn-primary"
                             onClick={handleNextToStep3}
-                            disabled={!selectedSlot || holdExpired || selectedSlotTooSoon}
+                            disabled={!selectedSlot || holdExpired}
                           >
                             Tiếp tục sang bước 3 <ArrowRight size={18} />
                           </button>
@@ -2627,9 +2616,8 @@ export function PatientBookingPage() {
 
                 {selectedSlot && holdExpired && (
                   <div className="pb-hold-step3-expired">
-                    ⚠️ <strong>Hết thời gian xác nhận:</strong> Thời gian xác nhận 5
-                    phút đã kết thúc. Vui lòng quay lại bước 2 chọn lại khung
-                    giờ khám.
+                    {selectedSlotStarted ? SLOT_STARTED_MESSAGE
+                      : 'Đã hết thời gian xác nhận. Vui lòng quay lại bước 2 để chọn giờ khám.'}
                   </div>
                 )}
 
@@ -2671,6 +2659,7 @@ export function PatientBookingPage() {
                     disabled={
                       isSubmitting ||
                       auth.status !== 'authenticated' ||
+                      !selectedSlot ||
                       holdExpired
                     }
                   >

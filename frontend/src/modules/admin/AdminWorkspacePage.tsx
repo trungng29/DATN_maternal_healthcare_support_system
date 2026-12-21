@@ -1,7 +1,5 @@
 import { Suspense } from 'react';
 import { Result, Skeleton } from 'antd';
-import { PatientSidebar } from '../../shared/components/navigation/PatientSidebar';
-import { UserChip } from '../../shared/components/navigation/UserChip';
 import { useAuthSession } from '../../app/AuthSessionProvider';
 import { navigate, usePathname } from '../../app/navigation';
 import { AdminThemeProvider } from './AdminThemeProvider';
@@ -18,9 +16,10 @@ import { AdminAuditLogsPage } from './pages/AdminAuditLogsPage';
 import { AdminSystemHealthPage } from './pages/AdminSystemHealthPage';
 import { RESOURCES, SECTION_TITLES, UNSUPPORTED } from './resources';
 import './admin.css';
+import { AdminLayout } from './AdminLayout';
 
 const DESCRIPTIONS: Record<string, string> = {
-  overview: 'Tổng quan vận hành và các chỉ số hoạt động chính của hệ thống.',
+  overview: 'Theo dõi lịch hẹn, lượt khám và doanh thu của phòng khám.',
   reports:
     'Theo dõi lịch hẹn, số lượt khám và doanh thu theo khoảng thời gian.',
   doctors: 'Danh mục bác sĩ, thông tin chuyên khoa và trạng thái hoạt động.',
@@ -29,11 +28,11 @@ const DESCRIPTIONS: Record<string, string> = {
   patients: 'Tra cứu hồ sơ bệnh nhân, thông tin liên hệ và danh bạ khẩn cấp.',
   users: 'Quản lý tài khoản, vai trò và trạng thái người dùng trong hệ thống.',
   services:
-    'Quản lý danh mục dịch vụ y tế, bảng giá viện phí, nhóm dịch vụ và thẻ tag.',
+    'Quản lý dịch vụ, bảng giá, thẻ phân loại và phụ thu theo hạng bác sĩ.',
   'audit-log':
-    'Truy vết minh bạch y tế: sửa giá, đổi hạng bác sĩ, kích hoạt/khóa tài khoản, thời gian và địa chỉ IP.',
+    'Tra cứu lịch sử thay đổi tài khoản, hạng bác sĩ và bảng giá dịch vụ.',
   'system-health':
-    'Giám sát trực tiếp trạng thái hoạt động (uptime/downtime) của 17 cụm microservices & Quản lý sao lưu dữ liệu.',
+    'Theo dõi tình trạng các dịch vụ và quản lý bản sao lưu dữ liệu.',
 };
 
 function Section({ section }: { section: string }) {
@@ -84,28 +83,16 @@ export default function AdminWorkspacePage() {
   return (
     <AdminThemeProvider>
       <AdminAuditProvider>
-        <div className="patient-home-shell patient-desktop-portal admin-shell">
-          <PatientSidebar onLogout={() => void logout()} />
-          <main className="patient-main-view" id="main-content">
-            <header className="admin-topbar">
-              <div className="admin-topbar-heading">
-                <h1 className="admin-topbar-title">{title}</h1>
-                <p className="admin-topbar-subtitle">{description}</p>
-              </div>
-              <div className="admin-topbar-actions">
-                <UserChip
-                  onLogout={() => void logout()}
-                  showWorkspaceLink={false}
-                />
-              </div>
-            </header>
-            <section className="admin-content">
-              <Suspense fallback={<Skeleton active />}>
-                <Section section={section} />
-              </Suspense>
-            </section>
-          </main>
-        </div>
+        <AdminLayout
+          section={section}
+          title={title}
+          description={description}
+          onLogout={() => void logout()}
+        >
+          <Suspense fallback={<Skeleton active />}>
+            <Section section={section} />
+          </Suspense>
+        </AdminLayout>
       </AdminAuditProvider>
     </AdminThemeProvider>
   );

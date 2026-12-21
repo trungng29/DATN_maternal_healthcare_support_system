@@ -1,8 +1,20 @@
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS base
 WORKDIR /app
 
+FROM base AS dependencies
 COPY package*.json ./
-RUN npm ci
+# Reuse completed downloads if the registry drops a connection mid-response.
+RUN --mount=type=cache,id=services-npm,target=/root/.npm,sharing=locked \
+    for attempt in 1 2 3; do \
+      npm ci --prefer-offline --no-audit --no-fund --maxsockets=8 && exit 0; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep "$((attempt * 5))"; \
+    done
+
+FROM dependencies AS production-dependencies
+RUN npm prune --omit=dev --offline --no-audit --no-fund
+
+FROM dependencies AS builder
 COPY . .
 
 # Generate every service-owned Prisma client without touching a database.
@@ -34,11 +46,10 @@ FROM builder AS compiled
 ARG APP_NAME=auth-service
 RUN npx nest build "$APP_NAME"
 
-FROM node:22-alpine AS runner
-WORKDIR /app
+FROM base AS runner
 ENV NODE_ENV=production
 COPY package*.json ./
-RUN npm ci --omit=dev
+COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=compiled /app/dist ./dist
 COPY --from=builder /app/generated ./generated
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma

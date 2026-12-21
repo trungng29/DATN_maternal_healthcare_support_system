@@ -46,17 +46,6 @@ const mockServices: adminCatalogService.MedicalServiceItem[] = [
     version: 1,
     thumbnailUrl:
       'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982',
-    categories: [
-      {
-        id: 'cat-kham-thai',
-        code: 'KHAM_THAI',
-        name: 'Khám & Theo dõi Thai kỳ',
-        slug: 'kham-theo-doi-thai-ky',
-        sortOrder: 1,
-        status: 'ACTIVE',
-        isPrimary: true,
-      },
-    ],
     prices: [
       {
         id: 'price-001',
@@ -81,18 +70,6 @@ const mockServices: adminCatalogService.MedicalServiceItem[] = [
     ],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-];
-
-const mockCategories: adminCatalogService.ServiceCategoryItem[] = [
-  {
-    id: 'cat-kham-thai',
-    code: 'KHAM_THAI',
-    name: 'Khám & Theo dõi Thai kỳ',
-    slug: 'kham-theo-doi-thai-ky',
-    description: 'Dịch vụ khám sản khoa định kỳ và theo dõi thai',
-    sortOrder: 1,
-    status: 'ACTIVE',
   },
 ];
 
@@ -132,9 +109,6 @@ describe('AdminServicesPage', () => {
     vi.spyOn(adminCatalogService, 'getAdminService').mockResolvedValue(
       mockServices[0],
     );
-    vi.spyOn(adminCatalogService, 'listAdminCategories').mockResolvedValue(
-      mockCategories,
-    );
     vi.spyOn(adminCatalogService, 'listAdminTags').mockResolvedValue(mockTags);
     vi.spyOn(adminCatalogService, 'listRankSurcharges').mockResolvedValue(
       mockSurcharges,
@@ -173,6 +147,26 @@ describe('AdminServicesPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('KHAM_THAI_01')).toBeInTheDocument();
     expect(screen.getByText(/250\.000/)).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(screen.queryByText(/nhóm danh mục|nhóm dịch vụ/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Lọc loại hình')).toBeInTheDocument();
+    expect(screen.getByText('Lọc trạng thái')).toBeInTheDocument();
+    expect(mockRequest.mock.calls.some(([path]) => String(path).includes('/categories'))).toBe(false);
+  });
+
+  it('searches and resets the service list without sending a category filter', async () => {
+    render(<AdminServicesPage />);
+    await screen.findByText('KHAM_THAI_01');
+    const input = screen.getByPlaceholderText('Tìm kiếm dịch vụ...');
+    await userEvent.type(input, 'Thai{enter}');
+    expect(adminCatalogService.listAdminServices).toHaveBeenLastCalledWith(
+      mockRequest, expect.objectContaining({ q: 'Thai', page: 1 }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
+    expect(input).toHaveValue('');
+    const calls = vi.mocked(adminCatalogService.listAdminServices).mock.calls;
+    expect(calls.at(-1)?.[1]?.q).toBeUndefined();
+    expect(calls.every(([, params]) => !Object.hasOwn(params ?? {}, 'category'))).toBe(true);
   });
 
   it('opens detail drawer when clicking a service row', async () => {
@@ -186,6 +180,8 @@ describe('AdminServicesPage', () => {
       await screen.findByText('Bảng giá viện phí dịch vụ'),
     ).toBeInTheDocument();
     expect(screen.getByText('Lên lịch mức giá mới')).toBeInTheDocument();
+    expect(screen.queryByText(/nhóm danh mục/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Mẹ bầu 3 tháng đầu')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Chỉnh sửa/i }),
     ).toBeInTheDocument();
@@ -208,20 +204,6 @@ describe('AdminServicesPage', () => {
     expect(preterm).not.toBeChecked();
     await userEvent.click(preterm);
     expect(preterm).toBeChecked();
-  });
-
-  it('navigates to categories tab and displays categories list', async () => {
-    render(<AdminServicesPage />);
-
-    const catTab = (await screen.findByText(/Nhóm danh mục \(/)).closest(
-      '.ant-tabs-tab',
-    )!;
-    await userEvent.click(catTab);
-
-    expect(await screen.findByText('KHAM_THAI')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Thêm nhóm dịch vụ/i }),
-    ).toBeInTheDocument();
   });
 
   it('navigates to tags tab and displays tags list', async () => {

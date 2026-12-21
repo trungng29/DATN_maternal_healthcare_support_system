@@ -199,8 +199,8 @@ export const SECTION_TITLES: Record<string, string> = {
   patients: 'Quản lý bệnh nhân',
   users: 'Quản lý người dùng',
   services: 'Quản lý dịch vụ & giá',
-  'audit-log': 'Nhật ký & Kiểm toán hệ thống (Audit Logs)',
-  'system-health': 'Giám sát dịch vụ & Sao lưu (Health & Backup Monitor)',
+  'audit-log': 'Nhật ký & kiểm toán',
+  'system-health': 'Giám sát & sao lưu',
   ...Object.fromEntries(
     Object.entries(RESOURCES).map(([key, value]) => [key, value.title]),
   ),

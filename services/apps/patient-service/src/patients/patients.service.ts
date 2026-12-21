@@ -29,6 +29,7 @@ import { UpsertMyPatientDto } from './dto/upsert-my-patient.dto';
 import {
   presentContact,
   presentPatient,
+  presentPatientSummary,
   presentSearchPatient,
 } from './patient-presenter';
 
@@ -190,7 +191,8 @@ export class PatientsService {
     requestId: string,
   ) {
     this.receptionistOrAdminOnly(auth);
-    if (!dto.phoneNumber && !dto.nationalId && !dto.fullName) {
+    const browsing = !dto.phoneNumber && !dto.nationalId && !dto.fullName;
+    if (browsing && auth.role !== 'ADMIN') {
       throw new DomainException(
         'SEARCH_FILTER_REQUIRED',
         'At least one search filter is required',
@@ -216,11 +218,19 @@ export class PatientsService {
         },
       });
     }
-    const where: Prisma.PatientWhereInput = { AND: filters };
+    const where: Prisma.PatientWhereInput = browsing ? {} : { AND: filters };
     const result = await this.db.$transaction(async (transaction) => {
       const [patients, total] = await Promise.all([
         transaction.patient.findMany({
           where,
+          select: {
+            id: true,
+            authAccountId: true,
+            fullName: true,
+            dateOfBirth: true,
+            phoneNumber: true,
+            nationalIdCiphertext: true,
+          },
           orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
           skip: (page - 1) * limit,
           take: limit,
@@ -236,6 +246,7 @@ export class PatientsService {
           requestId,
           metadata: {
             searchType: [
+              ...(browsing ? ['ADMIN_LIST'] : []),
               ...(dto.phoneNumber ? ['PHONE'] : []),
               ...(dto.nationalId ? ['NATIONAL_ID'] : []),
               ...(dto.fullName ? ['FULL_NAME'] : []),
@@ -248,7 +259,9 @@ export class PatientsService {
     });
     return {
       items: result.patients.map((patient) =>
-        presentSearchPatient(patient, this.crypto),
+        browsing
+          ? presentPatientSummary(patient, this.crypto)
+          : presentSearchPatient(patient, this.crypto),
       ),
       page,
       limit,
